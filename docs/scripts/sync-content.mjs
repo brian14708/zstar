@@ -34,13 +34,13 @@ for (const [source, route, title] of pages) {
     const generated = pages.find(([pageSource]) => path.resolve(repositoryRoot, pageSource) === resolved);
     if (generated) return `](/zstar/${generated[1]}/${fragment ? `#${fragment}` : ''})`;
     const relative = path.relative(contentRoot, resolved);
-    if (relative.startsWith('..') || !/\.mdx?$/.test(relative)) return match;
+    if (relative.startsWith('..') || !/\.mdx?$/.test(relative)) {
+      const repositoryPath = path.relative(repositoryRoot, resolved).split(path.sep).join('/');
+      return `](${repositoryPrefix}${repositoryPath}${fragment ? `#${fragment}` : ''})`;
+    }
     const route = relative.replace(/\.mdx?$/, '').split(path.sep).join('/');
     return `](/zstar/${route}/${fragment ? `#${fragment}` : ''})`;
   });
-  if (route === 'sdks/python') {
-    content = `[Python API reference](/zstar/api/python/) · [Source](https://github.com/brian14708/zstar/tree/main/python)\n\n${content}`;
-  }
   await mkdir(path.dirname(destination), { recursive: true });
   await writeFile(destination, `---\ntitle: ${title}\n---\n\n${content}`);
 }

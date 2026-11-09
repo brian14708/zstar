@@ -10,6 +10,6 @@ The catalog proposal defines a separate document for organizing archives.
 | [External content](external-content.md) | `external-content`, object extents, thin pointers, standalone references | Working draft; SDK support documented per package |
 | [Catalog](catalog.md) | Named JSON catalogs, collection paths, CAS layers, delegation, and whiteout merging | Design proposal; not implemented |
 
-Implementations can support core alone or add optional extensions. Rust, Go,
-and Python implement core and external-content archive operations.
-See the SDK READMEs for supported operations and validation scopes.
+Implementations can support core alone or add optional extensions. The Rust,
+Go, and Python packages currently contain boilerplate for fresh implementations.
+See the SDK READMEs for their current status.

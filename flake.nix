@@ -21,15 +21,9 @@
             uv
             nodejs_24
             pnpm
-            pkg-config
-            zstd
-            cmake
             just
             ruff
             golangci-lint
-            curl
-          ] ++ pkgs.lib.optionals (pkgs.stdenv.hostPlatform.system == "x86_64-linux") [
-            pkgs.rustfs
           ];
           RUST_BACKTRACE = "1";
         };

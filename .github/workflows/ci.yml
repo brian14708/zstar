@@ -41,9 +41,9 @@ jobs:
       - name: Test installed wheel on Python 3.11
         run: |
           nix develop --command bash -euo pipefail -c '
-            uv sync --locked --package zstar-py --group test --no-editable --python 3.11
+            uv sync --locked --package zstar-py --group dev --no-editable --python 3.11
             uv run --no-sync python -I -c "import sys; assert sys.version_info[:2] == (3, 11)"
-            uv run --no-sync python -I -m pytest python/tests
+            env -u PYTHONPATH uv run --no-sync python -I -c "import zstar; import zstar._native"
           '
   rust-minimum:
     runs-on: ubuntu-latest
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum
+          cache: false
       - uses: Swatinem/rust-cache@v2
       - name: Test and lint Rust
         run: |
@@ -77,22 +77,12 @@ jobs:
       - name: Build and test installed Python wheel
         run: |
           python -m pip install uv==0.13.1
-          uv sync --locked --package zstar-py --group test --no-editable --python "$(python -c 'import sys; print(sys.executable)')"
+          uv sync --locked --package zstar-py --group dev --no-editable --python "$(python -c 'import sys; print(sys.executable)')"
           env -u PYTHONPATH uv run --no-sync python -I -m pyrefly check --min-severity=warn --config python/pyproject.toml --search-path python/src python/src/zstar
-          env -u PYTHONPATH uv run --no-sync python -I -m pyrefly check --min-severity=warn --config python/pyproject.toml python/tests/typing_api.py python/tests/typing_core.py
-          uv run --no-sync python -I -m pytest python/tests
-
-  integration:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
-      - uses: Swatinem/rust-cache@v2
-      - name: Test local RustFS across Rust, Go, and Python
-        run: nix develop --command just check-integration
+          env -u PYTHONPATH uv run --no-sync python -I -c "import zstar; import zstar._native"
   ci:
     if: always()
-    needs: [lint, check, python-minimum, rust-minimum, integration, windows]
+    needs: [lint, check, python-minimum, rust-minimum, windows]
     runs-on: ubuntu-latest
     steps:
       - name: Require every check to pass
