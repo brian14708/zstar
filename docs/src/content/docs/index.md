@@ -1,21 +1,46 @@
 ---
 title: Zstar
-description: An indexed tar.zst format for reading files and byte ranges.
+description: Read files and byte ranges from indexed tar.zst archives.
 template: splash
 hero:
-  tagline: Compressed archives. Direct access.
+  tagline: Read files and byte ranges without unpacking the archive.
   actions:
-    - text: Read the format
+    - text: Rust SDK
+      link: sdks/rust/
+      icon: right-arrow
+    - text: Format
       link: reference/spec/core/
+      variant: secondary
       icon: right-arrow
 ---
 
-Zstar specifies an indexed `.tar.zst` archive format for reading individual
-files and byte ranges. The core format uses self-contained archives with a
-paged index. [Zstar format](reference/spec/core/)
+## How it works
 
-## Implementation status
+Zstar splits a tar stream into independent Zstandard frames and appends
+a path index to the `.tar.zst` file. Even if the file you want comes last,
+you can read it without scanning the archive from the beginning.
 
-The [Rust](sdks/rust/), [Python](sdks/python/), and [Go](sdks/go/) SDKs are
-buildable scaffolds for a fresh implementation from the specifications.
-Archive operations and public APIs have not been implemented.
+The first example in each SDK guide stores `hello world` in
+`docs/readme.txt`. Here's how Zstar reads five bytes at offset 6.
+
+1. **Open the index.** The 44-byte footer points to the index directory,
+   which lists the last path on each page.
+2. **Find the file.** The reader jumps to the page for `docs/readme.txt`.
+   The file's entry maps byte ranges to frames and offsets within them.
+3. **Read the range.** In this example, all five bytes fit in one data
+   frame. The reader decompresses that frame, verifies its checksum and
+   returns `world`.
+
+## Read with GNU tar
+
+Zstandard decoders skip the index and footer, leaving a regular tar stream.
+With GNU tar and Zstandard installed, you can list the archive or print
+the full contents of `docs/readme.txt`.
+
+```sh
+tar --zstd -tf example.tar.zst
+tar --zstd -xOf example.tar.zst docs/readme.txt
+```
+
+If a file references data outside the archive, tar extracts a text pointer.
+A Zstar reader uses your resolver to fetch the referenced bytes.

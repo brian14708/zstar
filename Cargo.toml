@@ -1,28 +1,56 @@
 [workspace]
 resolver = "3"
 members = ["crates/zstar", "crates/zstar-cli", "python"]
-default-members = ["crates/zstar", "crates/zstar-cli"]
+default-members = ["crates/zstar"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.0.2"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/brian14708/zstar"
 
 [workspace.dependencies]
+bytes = "1"
+ciborium = "0.2"
+criterion = { version = "0.8", default-features = false }
+futures-executor = "0.3"
+futures-util = { version = "0.3", default-features = false }
+minicbor = { version = "2.3", features = ["std"] }
 pyo3 = "0.30"
+serde = "1"
+tar = { version = "0.4.46", default-features = false }
+tempfile = "3"
+zstd-safe = { version = "8.2", default-features = false }
 
 [workspace.lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
+elided_lifetimes_in_paths = "deny"
+explicit_outlives_requirements = "deny"
+missing_debug_implementations = "deny"
+missing_docs = "deny"
+unreachable_pub = "deny"
+unsafe_code = "deny"
+unused_extern_crates = "deny"
 unused_must_use = "deny"
-rust_2018_idioms = { level = "deny", priority = -1 }
+unused_qualifications = "deny"
+warnings = "deny"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
-nursery = { level = "warn", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
 allow_attributes_without_reason = "deny"
+dbg_macro = "deny"
+mem_forget = "deny"
+unimplemented = "deny"
+redundant_pub_crate = "allow"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+invalid_codeblock_attributes = "deny"
+invalid_rust_codeblocks = "deny"
+bare_urls = "deny"
 
 [profile.release]
 opt-level = 3

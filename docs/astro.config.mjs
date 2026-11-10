@@ -12,12 +12,15 @@ export default defineConfig({
       description: 'An indexed tar.zst format for reading files and byte ranges.',
       customCss: ['./src/styles/typography.css', './src/styles/theme.css'],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/brian14708/zstar' }],
-      expressiveCode: { shiki: { langAlias: { cddl: 'text', abnf: 'text' } } },
+      expressiveCode: {
+        defaultProps: { wrap: true },
+        shiki: { langAlias: { cddl: 'text' } },
+      },
       sidebar: [
         { label: 'Overview', link: '/' },
         { label: 'Format specification', link: '/reference/spec/core/' },
         {
-          label: 'SDK scaffolds',
+          label: 'SDKs',
           items: [
             { label: 'Rust', link: '/sdks/rust/' },
             { label: 'Python', link: '/sdks/python/' },

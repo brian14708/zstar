@@ -1,22 +1,30 @@
-# Documentation
+# Zstar documentation
 
-Run commands from the repository root:
+## Edit the sources
+
+- Edit the [home page](src/content/docs/index.md) and [navigation](astro.config.mjs) here.
+- Edit the [format specification](../spec/draft.md) and the
+  [Rust](../crates/zstar/README.md), [Python](../python/README.md) and
+  [Go](../go/README.md) guides in their source files.
+
+The [sync script](scripts/sync-content.mjs) copies the specification and guides
+into `src/content/docs/{reference,sdks}/` and rewrites links when the site
+builds or the development server starts. Those directories are generated and
+ignored by Git. Restart the server after editing a copied source.
+
+## Build and preview
+
+Run these commands from the repository root in `nix develop`.
 
 ```sh
 just docs
 pnpm --filter zstar-docs run preview
 ```
 
-The build installs locked pnpm dependencies and writes the site to `docs/dist`.
-Preview it at `http://localhost:4321/zstar/`. For live editing after the initial
-build, run `pnpm --filter zstar-docs run dev`.
+`just docs` installs the locked dependencies and builds the site in `docs/dist/`.
+Open <http://localhost:4321/zstar/> to preview it. For live editing, run
+`pnpm --filter zstar-docs run dev` in place of the preview command.
 
-The portal publishes the format specification and SDK documentation.
-Edit the specification in `spec/draft.md` and SDK docs in their package READMEs.
-`docs/scripts/sync-content.mjs` copies these sources into ignored `reference/`
-and `sdks/` content directories before builds. Restart the development server
-after changing those sources.
-
-The [documentation workflow](../.github/workflows/docs.yml) builds pull requests
-and deploys pushes or manual runs on `main` to
-<https://brian14708.github.io/zstar/>.
+The [documentation workflow](../.github/workflows/docs.yml) builds pull
+requests and publishes <https://brian14708.github.io/zstar/> on pushes or
+manual runs on `main`.

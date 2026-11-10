@@ -23,6 +23,15 @@
   line-height: 1.7;
 }
 
+.hero {
+  grid-template-columns: 1fr;
+  padding-block: clamp(1rem, 5vw, 4rem);
+}
+
+.hero .actions {
+  gap: 0.75rem;
+}
+
 main h1 {
   font-size: clamp(2rem, 4vw, 2.75rem);
   font-weight: 650;
@@ -61,4 +70,37 @@ main h1 {
 .sl-markdown-content table {
   font-size: 0.9375rem;
   line-height: 1.55;
+}
+
+@media (max-width: 35rem) {
+  .hero .actions a {
+    flex: 1 0 40%;
+    justify-content: center;
+    padding-inline: 0.5rem;
+  }
+
+  /* Stack method names above their descriptions on narrow screens. */
+  .sl-markdown-content table:has(th:nth-child(2):last-child) {
+    thead {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+
+    td {
+      display: block;
+      padding: 0.25rem 0 0.5rem;
+      margin: 0;
+    }
+
+    td:first-child {
+      padding-block: 0.5rem 0;
+      border: 0;
+      font-weight: 600;
+    }
+  }
+
+  /* Leave room for indentation in wrapped code. */
+  .sl-markdown-content .expressive-code pre.wrap .ec-line .code {
+    min-width: 0;
+  }
 }

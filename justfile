@@ -22,16 +22,20 @@ check: prepare-python
     go test -race ./...
     env -u PYTHONPATH uv run --no-sync python -I -c 'import zstar; import zstar._native'
 
-# Build source packages and the Python wheel for the current platform.
+# Benchmark local archive reads.
+bench:
+    cargo bench --locked -p zstar --features async --bench archive
+
+# Build Rust source packages and the Python wheel for the current platform.
 package:
     cargo package --locked -p zstar -p zstar-cli
-    uv build --package zstar-py --out-dir dist/python
+    uv build --clear --wheel --package zstar-py --out-dir dist/python
 
 [private]
 prepare-python:
     uv sync --locked --package zstar-py --group dev --no-editable --python "{{ python }}"
 
-# Build the specification portal and SDK status pages.
+# Build the format specification and SDK guides.
 docs:
     pnpm install --frozen-lockfile
     pnpm --filter zstar-docs run build

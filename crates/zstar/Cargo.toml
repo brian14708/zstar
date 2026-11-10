@@ -5,10 +5,40 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Rust SDK scaffold for the Zstar archive format"
+description = "Readers and writers for the Zstar indexed archive format"
 readme = "README.md"
 keywords = ["tar", "zstd", "archive", "seekable"]
 categories = ["compression", "filesystem"]
+
+[package.metadata.docs.rs]
+features = ["async"]
+
+[features]
+default = []
+async = ["dep:futures-util"]
+# Internal access for language bindings built alongside this crate.
+bindings = []
+
+[dependencies]
+bytes = { workspace = true }
+futures-util = { workspace = true, features = ["std", "io"], optional = true }
+minicbor = { workspace = true }
+tar = { workspace = true }
+zstd-safe = { workspace = true, features = ["std"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = "1.1.7"
+
+[dev-dependencies]
+ciborium = { workspace = true }
+criterion = { workspace = true, features = ["cargo_bench_support"] }
+futures-executor = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+tempfile = { workspace = true }
+
+[[bench]]
+name = "archive"
+harness = false
 
 [lints]
 workspace = true

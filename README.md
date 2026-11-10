@@ -1,34 +1,32 @@
 # Zstar
 
-**Compressed archives. Direct access.**
+Zstar indexes `.tar.zst` archives so you can read a file or byte range
+by decompressing only the frames that contain it. Zstandard decoders
+skip the index and produce a regular tar stream.
 
-Zstar specifies an indexed `.tar.zst` archive format for reading individual
-files and byte ranges without decompressing the entire archive. The
-format uses independent Zstandard frames and a paged CBOR manifest.
-[Zstar format](spec/draft.md)
+[Documentation](https://brian14708.github.io/zstar/) · [Format specification](spec/draft.md)
 
-## Implementation status
+## SDKs
 
-This repository contains boilerplate for a fresh implementation from the
-[draft specifications](spec/draft/README.md). Archive operations and public
-SDK APIs have not been implemented.
+| Guide | Package | Interface |
+| --- | --- | --- |
+| [Rust](crates/zstar/README.md) | [`zstar`](https://crates.io/crates/zstar) | Blocking I/O and optional async I/O with `futures` |
 
-| Component | Scaffold |
-| --- | --- |
-| Rust SDK | [crates/zstar](crates/zstar/README.md) |
-| CLI | [crates/zstar-cli](crates/zstar-cli/README.md) |
-| Python SDK | [python](python/README.md) |
-| Go SDK | [go](go/README.md) |
+The guides target version 0.0.2. Check the package links for release
+availability.
 
 ## Development
 
-Enter the development shell with `nix develop`, then run:
+Run these commands from the repository root in `nix develop`.
 
 ```sh
-just          # Lint, build, and check the scaffolds
-just docs     # Build the specification portal
-just package  # Build Rust source packages and Python distributions
+just                # Run lint and check
+just lint           # Check formatting, lint and types
+just check          # Test the workspace
+just bench          # Benchmark the Rust SDK
+just docs           # Build the documentation site
+just package        # Build Rust packages and the Python wheel
 ```
 
-Rust packages are written to `target/package/`; Python distributions are written
-to `dist/python/`. See [docs/README.md](docs/README.md) for the documentation workflow.
+See the [documentation guide](docs/README.md) for local previews. Packages go to
+`target/package/` for Rust and `dist/python/` for Python.
