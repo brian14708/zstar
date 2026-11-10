@@ -1,11 +1,12 @@
 # Zstar CLI
 
-This crate retains the `zstar` binary entry point for a fresh implementation
-from the [format specification](../../spec/draft.md). Archive commands
-have not been implemented. The placeholder prints its status and exits with code 1.
+The `zstar` binary is a placeholder. It prints a status message and exits
+with code 1.
 
-From the repository root:
+To list an archive or stream one file, run the [Rust SDK example](../zstar/examples/local_file.rs)
+from the repository root on Unix or Windows.
 
 ```sh
-cargo build --locked -p zstar-cli
+cargo run --quiet -p zstar --example local_file -- example.tar.zst
+cargo run --quiet -p zstar --example local_file -- example.tar.zst docs/readme.txt
 ```
