@@ -4,25 +4,18 @@ import { defineConfig } from 'astro/config';
 export default defineConfig({
   site: 'https://brian14708.github.io',
   base: '/zstar/',
+  redirects: { '/reference/spec': '/zstar/reference/spec/core/' },
   integrations: [
     starlight({
       title: 'Zstar',
       logo: { src: './public/logo.svg', alt: '' },
-      description: 'A core specification for indexed tar.zst archives, with optional extensions.',
+      description: 'An indexed tar.zst format for reading files and byte ranges.',
       customCss: ['./src/styles/typography.css', './src/styles/theme.css'],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/brian14708/zstar' }],
       expressiveCode: { shiki: { langAlias: { cddl: 'text', abnf: 'text' } } },
       sidebar: [
         { label: 'Overview', link: '/' },
-        {
-          label: 'Draft specifications',
-          items: [
-            { label: 'Overview', link: '/reference/spec/' },
-            { label: 'Core format', link: '/reference/spec/core/' },
-            { label: 'External content', link: '/reference/spec/external-content/' },
-            { label: 'Catalog proposal', link: '/reference/spec/catalog/' },
-          ],
-        },
+        { label: 'Format specification', link: '/reference/spec/core/' },
         {
           label: 'SDK scaffolds',
           items: [

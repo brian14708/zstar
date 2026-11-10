@@ -4,11 +4,8 @@
 
 Zstar specifies an indexed `.tar.zst` archive format for reading individual
 files and byte ranges without decompressing the entire archive. The
-[core specification](spec/draft/core.md) defines self-contained archives with
-independent Zstandard frames and deterministic CBOR metadata. Optional
-[external content](spec/draft/external-content.md) adds references to objects
-identified by SHA-256. The [catalog proposal](spec/draft/catalog.md) organizes
-archives into collections.
+format uses independent Zstandard frames and a paged CBOR manifest.
+[Zstar format](spec/draft.md)
 
 ## Implementation status
 

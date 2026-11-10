@@ -1,8 +1,7 @@
 # Zstar Python SDK
 
 This package is a buildable scaffold for a fresh implementation from the
-[core specification](../spec/draft/core.md) and optional
-[extensions](../spec/draft/README.md). It retains the `zstar` package, `py.typed`
+[format specification](../spec/draft.md). It retains the `zstar` package, `py.typed`
 marker, and an empty PyO3 extension built with Maturin. It currently exports
 no archive API.
 

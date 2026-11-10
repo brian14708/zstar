@@ -6,10 +6,7 @@ const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const repositoryRoot = path.resolve(docsRoot, '..');
 const contentRoot = path.join(docsRoot, 'src/content/docs');
 const pages = [
-  ['spec/draft/README.md', 'reference/spec', 'Zstar draft specifications'],
-  ['spec/draft/core.md', 'reference/spec/core', 'Zstar core draft'],
-  ['spec/draft/external-content.md', 'reference/spec/external-content', 'Zstar external-content draft'],
-  ['spec/draft/catalog.md', 'reference/spec/catalog', 'Zstar catalog proposal'],
+  ['spec/draft.md', 'reference/spec/core', 'Zstar format specification'],
   ['python/README.md', 'sdks/python', 'Python SDK'],
   ['crates/zstar/README.md', 'sdks/rust', 'Rust SDK'],
   ['go/README.md', 'sdks/go', 'Go SDK'],

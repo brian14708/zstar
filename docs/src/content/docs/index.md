@@ -1,20 +1,18 @@
 ---
 title: Zstar
-description: A core specification for indexed tar.zst archives, with optional extensions.
+description: An indexed tar.zst format for reading files and byte ranges.
 template: splash
 hero:
   tagline: Compressed archives. Direct access.
   actions:
     - text: Read the format
-      link: reference/spec/
+      link: reference/spec/core/
       icon: right-arrow
 ---
 
 Zstar specifies an indexed `.tar.zst` archive format for reading individual
-files and byte ranges. The [core specification](reference/spec/core/) defines
-self-contained archives. Optional [external content](reference/spec/external-content/)
-adds references to objects identified by SHA-256. The separate
-[catalog proposal](reference/spec/catalog/) organizes archives into collections.
+files and byte ranges. The core format uses self-contained archives with a
+paged index. [Zstar format](reference/spec/core/)
 
 ## Implementation status
 
