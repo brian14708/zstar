@@ -4,8 +4,8 @@ build-backend = "maturin"
 
 [project]
 name = "zstar-py"
-version = "0.0.1"
-description = "Python SDK scaffold for the Zstar archive format"
+version = "0.0.2"
+description = "Read and write indexed Zstar archives, synchronously or asynchronously"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -14,7 +14,7 @@ dependencies = []
 authors = [{ name = "Brian Li", email = "me@brian14708.dev" }]
 keywords = ["zstd", "tar", "archive", "random-access"]
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -23,23 +23,33 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Free Threading :: 2 - Beta",
+    "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Rust",
     "Topic :: System :: Archiving",
     "Topic :: System :: Archiving :: Compression",
     "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+fsspec = ["fsspec>=2025.10.0"]
+
+[project.entry-points."fsspec.specs"]
+zstar = "zstar.fsspec:ZstarFileSystem"
+
 [project.urls]
 Homepage = "https://github.com/brian14708/zstar"
 Repository = "https://github.com/brian14708/zstar"
 Issues = "https://github.com/brian14708/zstar/issues"
-Documentation = "https://github.com/brian14708/zstar/tree/main/python"
+Documentation = "https://brian14708.github.io/zstar/sdks/python/"
 
 [tool.maturin]
 locked = true
 profile = "release"
 python-source = "src"
 module-name = "zstar._native"
+exclude = ["**/__pycache__/**", "**/*.pyc"]
 
 [tool.pyrefly]
 python-version = "3.11"
@@ -64,4 +74,6 @@ cache-keys = [
     { file = "LICENSE" },
     { file = "../Cargo.toml" },
     { file = "../Cargo.lock" },
+    { file = "../crates/zstar/Cargo.toml" },
+    { file = "../crates/zstar/src/**/*.rs" },
 ]
