@@ -6,7 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Native Python binding scaffold for the Zstar archive format"
+description = "Python bindings for the Zstar archive readers and writers"
 
 [lib]
 path = "rust/lib.rs"
@@ -18,7 +18,11 @@ default = ["abi3"]
 abi3 = ["pyo3/abi3-py311"]
 
 [dependencies]
-pyo3 = { workspace = true, features = ["extension-module"] }
+bytes = { workspace = true }
+futures-util = { workspace = true, features = ["std", "io"] }
+pyo3 = { workspace = true, features = ["bytes", "extension-module"] }
+pyo3-async-runtimes = { workspace = true, features = ["tokio-runtime"] }
+zstar = { path = "../crates/zstar", features = ["async", "bindings"] }
 
 [lints]
 workspace = true

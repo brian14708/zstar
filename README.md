@@ -11,6 +11,7 @@ skip the index and produce a regular tar stream.
 | Guide | Package | Interface |
 | --- | --- | --- |
 | [Rust](crates/zstar/README.md) | [`zstar`](https://crates.io/crates/zstar) | Blocking I/O and optional async I/O with `futures` |
+| [Python](python/README.md) | [`zstar-py`](https://pypi.org/project/zstar-py/) | Sync and async I/O with optional `fsspec` support |
 
 The guides target version 0.0.2. Check the package links for release
 availability.
@@ -22,10 +23,11 @@ Run these commands from the repository root in `nix develop`.
 ```sh
 just                # Run lint and check
 just lint           # Check formatting, lint and types
-just check          # Test the workspace
-just bench          # Benchmark the Rust SDK
+just check          # Test the workspace and the installed wheel
+just bench          # Benchmark all SDKs
+just bench --quick  # Run a shorter benchmark suite
 just docs           # Build the documentation site
-just package        # Build Rust packages and the Python wheel
+just package        # Build Rust and Python distributions
 ```
 
 See the [documentation guide](docs/README.md) for local previews. Packages go to

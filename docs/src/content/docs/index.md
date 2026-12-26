@@ -8,6 +8,9 @@ hero:
     - text: Rust SDK
       link: sdks/rust/
       icon: right-arrow
+    - text: Python SDK
+      link: sdks/python/
+      icon: right-arrow
     - text: Format
       link: reference/spec/core/
       variant: secondary
