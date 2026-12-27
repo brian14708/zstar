@@ -12,6 +12,7 @@ skip the index and produce a regular tar stream.
 | --- | --- | --- |
 | [Rust](crates/zstar/README.md) | [`zstar`](https://crates.io/crates/zstar) | Blocking I/O and optional async I/O with `futures` |
 | [Python](python/README.md) | [`zstar-py`](https://pypi.org/project/zstar-py/) | Sync and async I/O with optional `fsspec` support |
+| [Go](go/README.md) | [`github.com/brian14708/zstar/go`](https://pkg.go.dev/github.com/brian14708/zstar/go) | Pure Go with `io.ReaderAt`, `io.Writer` and `io/fs` |
 
 The guides target version 0.0.2. Check the package links for release
 availability.
