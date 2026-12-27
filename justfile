@@ -17,6 +17,7 @@ lint: (install-wheel "--group backends --group dev")
     cargo fmt --all -- --check
     cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
     cargo doc --locked --workspace --no-deps --all-features
+    go mod tidy -diff
     golangci-lint fmt --diff
     golangci-lint run ./...
     go vet ./...
@@ -30,12 +31,13 @@ lint: (install-wheel "--group backends --group dev")
 check: test-wheel
     cargo test --locked --workspace --all-features
     cargo test --locked -p zstar --no-default-features
-    go test -race ./...
+    go test -race -count=1 ./...
 
 # Benchmark all SDKs. Use --quick for a smoke run.
 [arg("quick", long, value="--quick", help="Shorten each benchmark suite")]
 bench quick="": (install-wheel "--extra fsspec")
     cargo bench --locked -p zstar --features async --bench archive -- {{ quick }}
+    go test -run '^$' -bench . -benchmem {{ if quick != "" { "-benchtime=100ms" } else { "" } }} ./go
     uv run --no-sync python -I python/bench/archive.py --fsspec {{ quick }}
 
 # Build Rust and Python distributions. Include free-threaded wheels with just package 3.14t 3.15t.

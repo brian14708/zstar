@@ -11,6 +11,9 @@ hero:
     - text: Python SDK
       link: sdks/python/
       icon: right-arrow
+    - text: Go SDK
+      link: sdks/go/
+      icon: right-arrow
     - text: Format
       link: reference/spec/core/
       variant: secondary
