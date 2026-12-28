@@ -1,0 +1,102 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
+import SocialIcons from '@astrojs/starlight/components/SocialIcons.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+---
+
+<div class="masthead">
+  <SiteTitle />
+  <div class="search print:hidden"><Search /></div>
+  <div class="tools sl-hidden md:sl-flex print:hidden">
+    <SocialIcons />
+    <ThemeSelect />
+  </div>
+</div>
+
+<script>
+  // Pagefind creates its input on idle and uses only a title for its label.
+  const dialog = document.querySelector('site-search dialog');
+  dialog?.addEventListener('beforetoggle', () => {
+    const input = dialog.querySelector('input');
+    if (input) input.setAttribute('aria-label', input.title);
+  });
+</script>
+
+<style>
+  .masthead {
+    display: flex;
+    align-items: center;
+    gap: var(--sl-nav-gap);
+    height: 100%;
+  }
+  .masthead :global(.site-title) {
+    flex: none;
+    gap: 0.625rem;
+    color: var(--sl-color-white);
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+  .masthead :global(.site-title img) {
+    height: 2rem;
+    border-radius: 0.45rem;
+    background-color: #0f172a;
+    box-shadow: 0 0 0 1px #ffffff26;
+  }
+  .search {
+    margin-inline-start: auto;
+  }
+  .tools {
+    margin-inline-start: auto;
+    align-items: center;
+    gap: 1.25rem;
+  }
+  .tools :global(a) {
+    font-size: 1.25rem;
+    color: var(--sl-color-white);
+  }
+  .tools :global(a:hover) {
+    color: var(--sl-color-text-accent);
+  }
+  .tools :global(starlight-theme-select) {
+    display: flex;
+    align-items: center;
+    gap: 1.125rem;
+    line-height: 1.25;
+  }
+  .tools :global(starlight-theme-select)::before {
+    content: '';
+    border-inline-start: 1px solid var(--sl-color-hairline);
+    height: 1.375rem;
+  }
+  .search :global([data-open-modal]) {
+    justify-content: center;
+    width: 2.5rem;
+  }
+  @media (min-width: 50rem) {
+    .masthead :global(.site-title) {
+      width: calc(var(--sl-sidebar-width) - var(--sl-nav-gap));
+    }
+    .search {
+      margin-inline-start: 0;
+      flex: 0 1 24rem;
+    }
+    .search :global([data-open-modal]) {
+      width: 100%;
+      white-space: nowrap;
+      border-color: var(--sl-color-hairline);
+      background: var(--sl-color-gray-7);
+      height: 2.25rem;
+      color: var(--sl-color-gray-3);
+    }
+    .search :global([data-open-modal]:hover) {
+      border-color: var(--sl-color-gray-4);
+    }
+    .search :global(button > kbd) {
+      background: var(--sl-color-bg);
+      border: 1px solid var(--sl-color-hairline);
+      border-radius: 0.3rem;
+    }
+  }
+</style>

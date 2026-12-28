@@ -1,25 +1,29 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sdks } from '../src/sdks.mjs';
 
 const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = path.resolve(docsRoot, '..');
+const repositoryPrefix = 'https://github.com/brian14708/zstar/blob/main/';
 const contentRoot = path.join(docsRoot, 'src/content/docs');
 const pages = [
-  ['spec/draft.md', 'reference/spec/core', 'Zstar format specification'],
-  ['python/README.md', 'sdks/python', 'Python SDK'],
-  ['crates/zstar/README.md', 'sdks/rust', 'Rust SDK'],
-  ['go/README.md', 'sdks/go', 'Go SDK'],
+  {
+    source: 'spec/draft.md',
+    slug: 'reference/spec/core',
+    title: 'Zstar format specification',
+    description: 'Wire format, manifest schema and validation rules for indexed tar.zst archives.',
+  },
+  ...sdks,
 ];
 
-for (const [source, route, title] of pages) {
-  const destination = path.join(docsRoot, `src/content/docs/${route}.md`);
+for (const { source, slug, title, description } of pages) {
+  const destination = path.join(contentRoot, `${slug}.md`);
   let content = await readFile(path.join(repositoryRoot, source), 'utf8');
   // Keep the published title in frontmatter while preserving existing anchors.
-  content = content.replace(/^# .+\r?\n/, '');
+  content = content.replace(/^# .+(?:\r?\n)+/, '');
   // README links point to repository sources; published links point to routes.
   content = content.replace(/\]\(([^)]+)\)/g, (match, target) => {
-    const repositoryPrefix = 'https://github.com/brian14708/zstar/blob/main/';
     const localTarget = target.startsWith(repositoryPrefix)
       ? target.slice(repositoryPrefix.length)
       : target;
@@ -28,8 +32,8 @@ for (const [source, route, title] of pages) {
     const resolved = target.startsWith(repositoryPrefix)
       ? path.resolve(repositoryRoot, file)
       : path.resolve(path.dirname(path.join(repositoryRoot, source)), file);
-    const generated = pages.find(([pageSource]) => path.resolve(repositoryRoot, pageSource) === resolved);
-    if (generated) return `](/zstar/${generated[1]}/${fragment ? `#${fragment}` : ''})`;
+    const generated = pages.find(page => path.resolve(repositoryRoot, page.source) === resolved);
+    if (generated) return `](/zstar/${generated.slug}/${fragment ? `#${fragment}` : ''})`;
     const relative = path.relative(contentRoot, resolved);
     if (relative.startsWith('..') || !/\.mdx?$/.test(relative)) {
       const repositoryPath = path.relative(repositoryRoot, resolved).split(path.sep).join('/');
@@ -39,5 +43,10 @@ for (const [source, route, title] of pages) {
     return `](/zstar/${route}/${fragment ? `#${fragment}` : ''})`;
   });
   await mkdir(path.dirname(destination), { recursive: true });
-  await writeFile(destination, `---\ntitle: ${title}\n---\n\n${content}`);
+  const frontmatter = `---
+title: ${title}
+description: ${JSON.stringify(description)}
+editUrl: ${repositoryPrefix}${source}
+---`;
+  await writeFile(destination, `${frontmatter}\n\n${content}`);
 }

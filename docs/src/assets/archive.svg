@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 396" fill="none">
+  <defs>
+    <pattern id="archive-dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="var(--grid)"/>
+    </pattern>
+    <radialGradient id="archive-fade">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="archive-field">
+      <ellipse cx="270" cy="202" rx="285" ry="224" fill="url(#archive-fade)"/>
+    </mask>
+    <linearGradient id="archive-face" x2="1" y2="1">
+      <stop stop-color="var(--lid)"/>
+      <stop offset="1" stop-color="var(--paper)"/>
+    </linearGradient>
+    <linearGradient id="archive-blue" x2="1" y2="1">
+      <stop stop-color="#9bbfff"/>
+      <stop offset=".58" stop-color="#588dff"/>
+      <stop offset="1" stop-color="#305df3"/>
+    </linearGradient>
+    <path id="archive-top" d="M-145 0 0-74 145 0 0 74Z"/>
+    <path id="archive-left" d="M-145 0 0 74V94L-145 20Z"/>
+    <path id="archive-right" d="M145 0 0 74V94L145 20Z"/>
+    <path id="archive-ticks" d="M0 0v9m4-9v9m4-9v9m4-9v9m4-9v9m4-9v9m4-9v9m4-9v9m4-9v9m4-9v9"/>
+    <g id="archive-frame" stroke="var(--edge)" stroke-width="1.3" stroke-linejoin="round">
+      <use href="#archive-left" fill="var(--left)"/>
+      <use href="#archive-right" fill="var(--right)"/>
+      <use href="#archive-top" fill="url(#archive-face)"/>
+      <path d="m-131 17 16 8m6 3 5 2.5m6 3 4 2" stroke-width="2.8"/>
+      <use href="#archive-ticks" transform="translate(95 31) skewY(-27)"/>
+    </g>
+  </defs>
+
+  <rect width="560" height="396" fill="url(#archive-dots)" mask="url(#archive-field)"/>
+  <g stroke="var(--line)" stroke-width="1" opacity=".55">
+    <path d="m38 67 400 204M38 201 398 17M28 308 484 75M117 242l258 132" stroke-dasharray="4 5"/>
+    <path d="M62 43h10m-5-5v10m355 303h10m-5-5v10M31 195h10m-5-5v10M496 89h10m-5-5v10"/>
+  </g>
+
+  <g transform="translate(242 0)" stroke-linejoin="round">
+    <use href="#archive-top" y="304" fill="#517ee3" opacity=".12"/>
+    <g transform="translate(0 282)" stroke="#cf8612" stroke-width="1.3">
+      <path d="M-145 0 0 74 145 0V10L0 84-145 10Z" fill="#ffb829"/>
+      <path d="M0 74v10"/>
+      <use href="#archive-top" fill="#ffda67"/>
+    </g>
+    <g transform="translate(0 239)" stroke="var(--edge)" stroke-width="1.3">
+      <use href="#archive-left" fill="var(--left)"/>
+      <use href="#archive-right" fill="var(--right)"/>
+      <use href="#archive-top" fill="url(#archive-face)"/>
+      <path d="m-92 57 79 40m26 0 119-61" transform="translate(0 -20)" stroke="var(--blue)" stroke-width="7" stroke-dasharray="1 4"/>
+    </g>
+    <use href="#archive-frame" y="184"/>
+    <path d="M-145 115v69m0 20v35M145 115v69M0 189v69m0 20v35" stroke="var(--line)" stroke-dasharray="3 4"/>
+
+    <!-- The selected data frame slides out along its long edge. -->
+    <g transform="translate(85 183)" stroke="#214eda" stroke-width="1.4">
+      <use href="#archive-left" fill="#3969ff"/>
+      <use href="#archive-right" fill="#1f4ada"/>
+      <use href="#archive-top" fill="url(#archive-blue)"/>
+      <use href="#archive-top" transform="scale(.9)" stroke="#aecaff" stroke-dasharray="4 4"/>
+      <path d="m-131 17 16 8m6 3 5 2.5m6 3 4 2" stroke="#b2ceff" stroke-width="2.8"/>
+      <use href="#archive-ticks" transform="translate(95 31) skewY(-27)" stroke="#90b8ff"/>
+      <g transform="matrix(.91 .465 -.91 .465 50 -1)" stroke="white" stroke-width="2.6">
+        <path d="M0 0h24l10 10v32H0Z" fill="#4375fe"/>
+        <path d="M24 0v10h10M7 18h20M7 25h20M7 32h12"/>
+      </g>
+    </g>
+
+    <g transform="translate(0 95)">
+      <use href="#archive-frame"/>
+      <use href="#archive-top" transform="scale(.91)" stroke="var(--edge)" stroke-dasharray="3 4"/>
+      <g transform="matrix(.9 .46 -.9 .46 1 -50)">
+        <path d="M14 26h52v12L31 77h36v12H12V77l36-39H14Z" fill="var(--brand)"/>
+        <path d="M97 26v34M82 34l30 18M82 52l30-18" stroke="#ffb525" stroke-width="7"/>
+      </g>
+    </g>
+  </g>
+
+  <g stroke="var(--line)" stroke-width="1.2">
+    <path d="m324 136 130-69h82M126 264l-32 16H6m333 31 58 30h129"/>
+    <g fill="var(--lid)" stroke-width="1.8">
+      <circle cx="324" cy="136" r="3.5"/>
+      <circle cx="126" cy="264" r="3.5"/>
+      <circle cx="339" cy="311" r="3.5"/>
+    </g>
+    <path d="m400 191 79-41h66" stroke="var(--blue)" stroke-dasharray="4 3"/>
+    <circle cx="400" cy="191" r="3.5" fill="white" stroke="#477afe" stroke-width="2"/>
+  </g>
+  <text x="545" y="140" text-anchor="end" style="fill:var(--blue)">readme.txt</text>
+  <g class="full">
+    <text x="536" y="57" text-anchor="end">Data frames</text>
+    <text x="6" y="270">Path index</text>
+    <text x="526" y="331" text-anchor="end">44-byte footer</text>
+  </g>
+  <g class="compact">
+    <text x="536" y="57" text-anchor="end">Frames</text>
+    <text x="6" y="270">Index</text>
+    <text x="526" y="331" text-anchor="end">Footer</text>
+  </g>
+</svg>

@@ -1,0 +1,214 @@
+:root[data-has-hero] {
+  --sl-content-width: var(--docs-width);
+}
+
+[data-has-hero] main .content-panel {
+  padding-block-start: 0;
+}
+
+[data-has-hero] main .sl-container {
+  container-type: inline-size;
+}
+
+.overview-hero {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.07fr 1fr;
+  gap: 1.5rem;
+  padding-block: clamp(2rem, 3.5vw, 3.5rem);
+  border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+.overview-hero .hero {
+  display: block;
+  padding: 0;
+}
+
+.archive {
+  container-type: inline-size;
+}
+
+.archive svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  --grid: light-dark(#9bb1df, #66676e);
+  --line: light-dark(#8ea8e2, #8a8b93);
+  --label: light-dark(#475f8a, #c4c4cb);
+  --lid: light-dark(#fff, #393a40);
+  --paper: light-dark(#e9f1ff, #202125);
+  --edge: light-dark(#698bce, #989aa4);
+  --left: light-dark(#d6e4ff, #2b2c31);
+  --right: light-dark(#b8cffb, #1b1c20);
+  --blue: light-dark(#2859db, #a3bbff);
+  --brand: light-dark(#3261ed, #f5f5f6);
+}
+
+.archive text {
+  fill: var(--label);
+  font: 15px var(--__sl-font-mono);
+}
+
+.archive .compact {
+  display: none;
+}
+
+@container (max-width: 445px) {
+  .archive text {
+    font-size: 21px;
+  }
+  .archive .full {
+    display: none;
+  }
+  .archive .compact {
+    display: inline;
+  }
+}
+
+.hero .stack {
+  text-align: start;
+  gap: 1.875rem;
+}
+
+.hero .copy {
+  align-items: start;
+  gap: 1.375rem;
+}
+
+.hero h1 {
+  font-size: clamp(2.5rem, 5.6cqi, 4rem);
+  font-weight: 650;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.hero h1 span {
+  color: var(--docs-action);
+}
+
+:root[data-theme='dark'] .hero h1 span {
+  color: var(--sl-color-accent);
+}
+
+.hero .tagline {
+  font-size: clamp(1.0625rem, 1.8cqi, 1.25rem);
+  line-height: 1.55;
+  max-width: 27em;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+
+.hero .actions {
+  justify-content: start;
+  gap: 0.875rem;
+}
+
+.hero .sl-link-button {
+  padding: 0.75rem 1.125rem;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  border-radius: 0.55rem;
+  min-height: 2.875rem;
+  border-color: var(--sl-color-gray-5);
+  box-shadow: 0 1px 2px #10234a0d;
+}
+
+.hero .primary {
+  color: white;
+  background: var(--docs-action);
+  border-color: var(--docs-action);
+  box-shadow: 0 2px 4px #194ed633, inset 0 1px 0 #ffffff25;
+}
+
+.hero .primary:hover {
+  color: white;
+  background: #214ad1;
+}
+
+.hero .secondary {
+  flex-direction: row-reverse;
+}
+
+.hero .secondary:hover {
+  background: var(--sl-color-gray-7);
+  border-color: var(--sl-color-gray-4);
+}
+
+.hero .secondary svg {
+  font-size: 1.2rem;
+}
+
+[data-has-hero] .sl-markdown-content .level-h2:first-child {
+  margin-top: 0;
+}
+
+.overview-hero + .sl-markdown-content {
+  margin-top: 2.75rem;
+}
+
+.sl-markdown-content .overview-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(2rem, 5vw, 5rem);
+  margin-top: 3rem;
+  border-top: 1px solid var(--sl-color-hairline);
+  padding-top: 3rem;
+  font-size: 1rem;
+}
+
+.overview-columns > section {
+  margin-top: 0;
+}
+
+.overview-columns .sl-steps > li::before {
+  color: var(--sl-color-text-accent);
+  background: var(--sl-color-accent-low);
+  box-shadow: none;
+}
+
+.overview-columns .sl-steps > li + li {
+  margin-top: 0.875rem;
+}
+
+.overview-columns .sl-steps > li:last-child::after {
+  display: none;
+}
+
+@container (max-width: 42rem) {
+  .overview-hero, .sl-markdown-content .overview-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-hero {
+    padding-top: 3rem;
+    padding-bottom: 1.375rem;
+    gap: 1rem;
+  }
+  .archive {
+    width: min(100%, 25rem);
+    margin-inline: auto;
+  }
+  .hero h1 {
+    font-size: clamp(2rem, 11cqi, 3.5rem);
+  }
+  .hero .stack {
+    gap: 1.375rem;
+  }
+  .hero .copy {
+    gap: 1rem;
+  }
+  .hero .actions {
+    gap: 0.625rem;
+  }
+  .hero .sl-link-button {
+    font-size: 0.875rem;
+    padding: 0.625rem clamp(0.625rem, 3.25vw, 1rem);
+  }
+  .overview-hero + .sl-markdown-content {
+    margin-top: 2rem;
+  }
+  .sl-markdown-content .overview-columns {
+    padding-top: 2rem;
+    margin-top: 2rem;
+    gap: 2rem;
+  }
+}

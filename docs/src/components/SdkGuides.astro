@@ -1,0 +1,94 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import { sdks } from '../sdks.mjs';
+import SdkIcon from './SdkIcon.astro';
+---
+
+<div class="guides not-content">
+  {sdks.map(({ title, slug, description }) => (
+    <a href={`${slug}/`}>
+      <div>
+        <SdkIcon {slug} />
+        {title}
+        <Icon name="right-arrow" class="arrow" size="1.375rem" />
+      </div>
+      <p>{description}</p>
+    </a>
+  ))}
+</div>
+
+<style>
+  .guides {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.25rem;
+    margin-top: 1.5rem;
+  }
+  a {
+    display: block;
+    padding: 1.5rem;
+    text-decoration: none;
+    border-radius: 0.875rem;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
+    box-shadow: 0 2px 4px #15245006;
+  }
+  a:is(:hover, :focus-visible) {
+    border-color: var(--sl-color-accent);
+    box-shadow: 0 4px 16px #235de511;
+  }
+  a div {
+    --sdk-icon-size: 1.75rem;
+    display: flex;
+    align-items: center;
+    min-height: 2rem;
+    gap: 0.875rem;
+    color: var(--sl-color-white);
+    font-weight: 600;
+    font-size: 1.1875rem;
+    letter-spacing: -0.02em;
+  }
+  a :global(.arrow) {
+    margin-inline-start: auto;
+    color: var(--sl-color-gray-3);
+  }
+  a:is(:hover, :focus-visible) :global(.arrow) {
+    color: var(--sl-color-text-accent);
+    transform: translateX(0.2rem);
+  }
+  p {
+    margin-top: 0.875rem;
+    font-size: 0.975rem;
+    line-height: 1.55;
+    color: var(--sl-color-gray-2);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    a, a :global(.arrow) {
+      transition: 160ms ease;
+      transition-property: box-shadow, border-color, color, transform;
+    }
+  }
+  @container (max-width: 52rem) {
+    .guides {
+      gap: 0.875rem;
+    }
+    a {
+      padding: 1.125rem;
+    }
+    a div {
+      gap: 0.625rem;
+      font-size: 1.0625rem;
+    }
+  }
+  @container (max-width: 42rem) {
+    .guides {
+      grid-template-columns: 1fr;
+    }
+    a {
+      padding: 1rem 1.25rem;
+    }
+    p {
+      margin-top: 0.5rem;
+    }
+  }
+</style>

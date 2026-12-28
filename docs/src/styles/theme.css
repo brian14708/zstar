@@ -1,18 +1,159 @@
-/* Navy and blue echo the logo. */
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
 :root {
-  --sl-color-accent-low: #172e4d;
-  --sl-color-accent: #679ce3;
-  --sl-color-accent-high: #b7d3f7;
-  --sl-color-bg: #101722;
-  --sl-color-bg-nav: #101722;
-  --sl-color-bg-sidebar: #131c29;
+  --docs-width: 71rem;
+  --sl-content-width: 49rem;
+  --sl-content-pad-x: clamp(1.25rem, 4vw, 2rem);
+  --sl-nav-height: 4.25rem;
+  --sl-nav-pad-x: var(--sl-content-pad-x);
+  --sl-nav-pad-y: 0rem;
+  --sl-nav-gap: 1rem;
+  --sl-menu-button-size: 2.5rem;
+  --sl-sidebar-width: clamp(13.5rem, 18vw, 16rem);
+
+  --sl-color-white: #f5f5f6;
+  --sl-color-gray-1: #e2e2e4;
+  --sl-color-gray-2: #c4c4c8;
+  --sl-color-gray-3: #a1a1a8;
+  --sl-color-gray-4: #74747c;
+  --sl-color-gray-5: #404045;
+  --sl-color-gray-6: #1e1e21;
+  --sl-color-gray-7: #151517;
+  --sl-color-black: #0b0b0c;
+  --sl-color-accent-low: #21283b;
+  --sl-color-accent: #8caaff;
+  --sl-color-accent-high: #a3bbff;
+  --sl-color-hairline: #2b2b2f;
+  --docs-action: #365ed8;
 }
 
-:root[data-theme="light"] {
-  --sl-color-accent-low: #eaf1fb;
-  --sl-color-accent: #315f9c;
-  --sl-color-accent-high: #203958;
-  --sl-color-bg: #ffffff;
-  --sl-color-bg-nav: #ffffff;
-  --sl-color-bg-sidebar: #f8fafc;
+:root[data-theme='light'] {
+  --sl-color-white: #101a31;
+  --sl-color-gray-1: #26334c;
+  --sl-color-gray-2: #46546d;
+  --sl-color-gray-3: #5c6981;
+  --sl-color-gray-4: #8895af;
+  --sl-color-gray-5: #c9d2e2;
+  --sl-color-gray-6: #eef2f8;
+  --sl-color-gray-7: #f6f8fc;
+  --sl-color-black: #fff;
+  --sl-color-accent-low: #eaf0ff;
+  --sl-color-accent: #2857d9;
+  --sl-color-accent-high: #183da4;
+  --sl-color-hairline: #e0e6f0;
+  --docs-action: #2f5bec;
+}
+
+:root {
+  --sl-color-bg-nav: var(--sl-color-bg);
+  --sl-color-bg-sidebar: var(--sl-color-bg);
+  --sl-color-hairline-shade: var(--sl-color-hairline);
+  --sl-color-bg-inline-code: var(--sl-color-gray-6);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 0.2rem;
+}
+
+::selection {
+  color: var(--sl-color-white);
+  background: var(--sl-color-accent-low);
+}
+
+.sidebar-content {
+  padding-block-start: 2rem;
+}
+
+.sidebar-content .top-level :is(a, summary) {
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.5rem;
+}
+
+.sidebar-content :is(a, .large) {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.sidebar-content :is(a, summary):hover {
+  background: var(--sl-color-gray-7);
+}
+
+.sidebar-content .top-level a[aria-current] {
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-text-accent);
+  font-weight: 600;
+}
+
+@media (width < 50rem) {
+  :root {
+    --sl-nav-height: 3.75rem;
+    --sl-nav-gap: 0.625rem;
+  }
+
+  .sl-menu-button {
+    background: transparent;
+    color: var(--sl-color-white);
+    box-shadow: none;
+    border-radius: 0.5rem;
+    font-size: 1.4rem;
+  }
+
+  .sl-menu-button:has(~ :popover-open) {
+    background: var(--sl-color-gray-6);
+  }
+
+  .sidebar-content {
+    padding-block-start: 1rem;
+    padding-inline: var(--sl-content-pad-x);
+  }
+
+  .sidebar-content :is(a, .large) {
+    font-size: 1rem;
+  }
+
+  .sidebar-content .top-level :is(a, summary) {
+    padding-block: 0.8rem;
+  }
+}
+
+#starlight__search input:focus-visible {
+  outline-offset: 0;
+}
+
+mobile-starlight-toc summary {
+  padding-inline: var(--sl-content-pad-x);
+  gap: 1rem;
+}
+
+mobile-starlight-toc .toggle {
+  padding: 0;
+  border: 0;
+  gap: 0.25rem;
+  font-weight: 550;
+}
+
+mobile-starlight-toc .display-current {
+  color: var(--sl-color-gray-3);
+}
+
+.pagination-links a {
+  color: var(--sl-color-gray-3);
+  border-color: var(--sl-color-hairline);
+  box-shadow: none;
+  font-size: 0.8125rem;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+.pagination-links a:hover {
+  background: var(--sl-color-gray-7);
+  border-color: var(--sl-color-gray-5);
+}
+
+.pagination-links .link-title {
+  color: var(--sl-color-text-accent);
+  font-size: 1rem;
+  font-weight: 600;
 }

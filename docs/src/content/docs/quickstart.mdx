@@ -1,0 +1,186 @@
+---
+title: Quickstart
+description: Create an indexed tar.zst archive in Rust, Python or Go and read five bytes from a file inside it.
+editUrl: https://github.com/brian14708/zstar/blob/main/docs/src/content/docs/quickstart.mdx
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Write `hello world` to `docs/readme.txt` inside `example.tar.zst`.
+Then use the archive's index to read just `world` without extracting the file.
+
+## Set up a project
+
+Choose a language to create a `zstar-demo` project and install Zstar.
+If you already have Zstar installed, [skip to the example](#write-and-read-a-range).
+
+<Tabs syncKey="sdk">
+<TabItem label="Rust">
+
+On Unix or Windows, use Rust 1.95 or newer and a C compiler.
+
+```sh
+cargo new zstar-demo
+cd zstar-demo
+cargo add zstar@0.0.2
+```
+
+</TabItem>
+<TabItem label="Python">
+
+Use CPython 3.11 or newer.
+
+```sh
+mkdir zstar-demo
+cd zstar-demo
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install zstar-py==0.0.2
+```
+
+In PowerShell, activate the environment with `.\.venv\Scripts\Activate.ps1`.
+
+</TabItem>
+<TabItem label="Go">
+
+Use Go 1.27.3 or newer.
+
+```sh
+mkdir zstar-demo
+cd zstar-demo
+go mod init example.com/zstar-demo
+go get github.com/brian14708/zstar/go@v0.0.2
+```
+
+</TabItem>
+</Tabs>
+
+## Write and read a range
+
+Save the example in your project and run it. The writer creates the `docs`
+directory inside the archive. Each run replaces `example.tar.zst` in the
+current directory.
+
+<Tabs syncKey="sdk">
+<TabItem label="Rust">
+
+```rust title="src/main.rs"
+use std::fs::File;
+use zstar::{Archive, Writer};
+
+fn main() -> zstar::Result<()> {
+    let path = "example.tar.zst";
+    let name = "docs/readme.txt";
+    {
+        let mut writer = Writer::new(File::create(path)?)?;
+        writer.add_bytes_with_parents(name, b"hello world")?;
+        writer.finish()?;
+    }
+
+    let archive = Archive::from_path(path)?;
+    let mut word = [0; 5];
+    archive.by_name(name)?.read_exact_at(&mut word, 6)?;
+    println!("{}", String::from_utf8_lossy(&word));
+    Ok(())
+}
+```
+
+```sh
+cargo run --quiet
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="example.py"
+import zstar
+
+path = "example.tar.zst"
+name = "docs/readme.txt"
+
+with zstar.open(path, "w") as writer:
+    writer.add(name, b"hello world")
+
+with zstar.open(path) as archive:
+    word = archive.read(name, 5, offset=6)
+    print(word.decode())
+```
+
+```sh
+python example.py
+```
+
+</TabItem>
+<TabItem label="Go">
+
+```go title="main.go"
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/brian14708/zstar/go"
+)
+
+func main() {
+	const path = "example.tar.zst"
+	const name = "docs/readme.txt"
+
+	dst, err := os.Create(path)
+	check(err)
+	w, err := zstar.NewWriter(dst)
+	check(err)
+	check(w.WriteFile(name, []byte("hello world"), 0o644))
+	check(w.Close())
+	check(dst.Close())
+
+	r, err := zstar.OpenReader(path)
+	check(err)
+	entry, err := r.Lookup(name)
+	check(err)
+	var word [5]byte
+	_, err = entry.ReadAt(word[:], 6)
+	check(err)
+	check(r.Close())
+	fmt.Println(string(word[:]))
+}
+
+func check(err error) {
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+```sh
+go run .
+```
+
+</TabItem>
+</Tabs>
+
+The program prints `world`. Byte offsets start at zero, so offset `6` skips
+`hello` and the space. Change the offset to `0` and run it again to read
+`hello`.
+
+## Check with GNU tar
+
+GNU tar and Zstandard can read the same archive. If you have both installed,
+list the entries and print the full file.
+
+```sh
+tar --zstd -tf example.tar.zst
+tar --zstd -xOf example.tar.zst docs/readme.txt
+```
+
+```text
+docs/
+docs/readme.txt
+hello world
+```
+
+Continue with the [Rust](../sdks/rust/), [Python](../sdks/python/) or
+[Go](../sdks/go/) SDK guide for streaming and metadata. To reuse bytes
+stored elsewhere, see [External sources](../external-sources/).

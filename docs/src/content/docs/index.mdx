@@ -1,0 +1,71 @@
+---
+title: Documentation
+description: Read files and byte ranges from indexed tar.zst archives.
+editUrl: https://github.com/brian14708/zstar/blob/main/docs/src/content/docs/index.mdx
+tableOfContents: false
+prev: false
+next: false
+hero:
+  title: Random access to<br /><span>.tar.zst</span> archives
+  tagline: Zstar lets you read individual files and byte ranges without decompressing the entire archive.
+  actions:
+    - text: Get started
+      link: quickstart/
+      icon: right-arrow
+    - text: Format spec
+      link: reference/spec/core/
+      variant: secondary
+      icon: open-book
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import SdkGuides from '../../components/SdkGuides.astro';
+import '../../styles/overview.css';
+
+## SDK guides
+
+<SdkGuides />
+
+<div class="overview-columns">
+
+<section>
+
+## How it works
+
+Zstar splits a tar stream into independent Zstandard frames and appends
+a path index. The index lets the reader skip straight to the data it needs.
+
+<Steps>
+
+1. **Open the index.** The 44-byte footer points to the index directory,
+   which lists the last path on each page.
+2. **Find the file.** The reader jumps to the page for the requested
+   path. Each file entry maps byte ranges to frames and offsets.
+3. **Read the range.** The reader decompresses only the frames it needs,
+   verifies their checksums and returns the requested bytes.
+
+</Steps>
+
+</section>
+
+<section>
+
+## Read with GNU tar
+
+Zstandard decoders skip the index and footer, leaving a regular tar stream.
+With GNU tar and Zstandard installed, you can list the archive from the
+[Quickstart](quickstart/) or print the full contents of `docs/readme.txt`.
+
+```sh
+tar --zstd -tf example.tar.zst
+tar --zstd -xOf example.tar.zst docs/readme.txt
+```
+
+If a file references external data, tar extracts a
+[text pointer](reference/spec/core/#external-file-members). See
+[External sources](external-sources/) to read the referenced bytes
+or make a self-contained copy.
+
+</section>
+
+</div>
