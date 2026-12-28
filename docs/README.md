@@ -2,7 +2,9 @@
 
 ## Edit the sources
 
-- Edit the [home page](src/content/docs/index.md) and [navigation](astro.config.mjs) here.
+- Edit the [home page](src/content/docs/index.mdx), [Quickstart](src/content/docs/quickstart.mdx),
+  [External sources](src/content/docs/external-sources.mdx) and
+  [sidebar navigation](astro.config.mjs) here.
 - Edit the [format specification](../spec/draft.md) and the
   [Rust](../crates/zstar/README.md), [Python](../python/README.md) and
   [Go](../go/README.md) guides in their source files.
@@ -10,7 +12,9 @@
 The [sync script](scripts/sync-content.mjs) copies the specification and guides
 into `src/content/docs/{reference,sdks}/` and rewrites links when the site
 builds or the development server starts. Those directories are generated and
-ignored by Git. Restart the server after editing a copied source.
+ignored by Git. Restart the server after editing a copied source. Both commands
+use `--force` because cached Markdown can reference an outdated Expressive Code
+stylesheet after a theme change.
 
 ## Build and preview
 

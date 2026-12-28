@@ -1,0 +1,41 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import Pagination from '@astrojs/starlight/components/Pagination.astro';
+
+const { editUrl, pagination } = Astro.locals.starlightRoute;
+---
+
+<footer class="print:hidden" data-pagefind-ignore>
+  {(pagination.prev || pagination.next) && <Pagination />}
+  {editUrl && (
+    <div>
+      <a href={editUrl}><Icon name="github" size="1.125rem" />View source</a>
+      <a href="#">Back to top<Icon name="up-arrow" size="1.125rem" /></a>
+    </div>
+  )}
+</footer>
+
+<style>
+  footer {
+    margin-top: 3.5rem;
+  }
+  div {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--sl-color-hairline);
+    padding-top: 1.5rem;
+    margin-top: 2rem;
+  }
+  a {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--sl-color-text-accent);
+  }
+</style>

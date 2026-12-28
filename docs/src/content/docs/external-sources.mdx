@@ -1,0 +1,283 @@
+---
+title: External sources
+description: Write and resolve external file ranges in Rust, Python and Go, and copy them into a self-contained archive.
+editUrl: https://github.com/brian14708/zstar/blob/main/docs/src/content/docs/external-sources.mdx
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Use external sources when you want to leave a file's bytes in an object
+store or another archive. To put the bytes in the archive itself, follow
+the [Quickstart](../quickstart/).
+
+An **external extent** records an immutable object ID (the **locator**), a byte
+offset and a length. When a read needs those bytes, your **resolver**
+opens the object. Zstar never fetches a URL just because it appears in
+an archive.
+
+## Write and read a file
+
+The object `record:7:v1` contains `item-1234`. The file `label` selects four
+bytes starting at offset 5, so it reads as `1234`. Offsets count decoded
+bytes from zero. The resolver returns the whole object.
+
+Every time you resolve a locator, even after reopening the archive, it
+must give you the same decoded length and bytes or fail. If the record
+changes, assign a new locator such as `record:7:v2`. Existing archives
+still refer to `record:7:v1`. Your resolver defines the syntax.
+
+<Tabs syncKey="sdk">
+<TabItem label="Rust">
+
+With the [Rust SDK](../sdks/rust/#installation), save this as `src/main.rs`
+and run `cargo run`.
+
+```rust
+use zstar::{Archive, Bytes, Error, ErrorKind, Extent, WriteEntry, Writer};
+
+fn resolve(locator: &str) -> zstar::Result<Bytes> {
+    match locator {
+        "record:7:v1" => Ok(Bytes::from_static(b"item-1234")),
+        _ => Err(Error::new(ErrorKind::NotFound, "unknown record")),
+    }
+}
+
+fn main() -> zstar::Result<()> {
+    let mut writer = Writer::new(Vec::new())?;
+    let extent = Extent::external("record:7:v1", 5, 4);
+    writer.add_extents(WriteEntry::file("label", 0), vec![extent])?;
+    writer.finish()?;
+
+    let data = Bytes::from(writer.into_inner());
+    let archive = Archive::with_resolver(data, resolve)?;
+    let mut label = [0; 4];
+    archive.by_name("label")?.read_exact_at(&mut label, 0)?;
+    assert_eq!(&label, b"1234");
+    Ok(())
+}
+```
+
+</TabItem>
+<TabItem label="Python">
+
+With the [Python SDK](../sdks/python/#installation), save this as `example.py`
+and run `python example.py`.
+
+```python
+import io
+
+import zstar
+from zstar import Entry, Extent
+
+
+def resolve(locator: str) -> bytes:
+    if locator != "record:7:v1":
+        raise FileNotFoundError(locator)
+    return b"item-1234"
+
+
+data = io.BytesIO()
+with zstar.open(data, "w") as writer:
+    writer.add_extents(Entry("label"), [Extent.external("record:7:v1", 5, 4)])
+
+with zstar.open(data, resolver=resolve) as archive:
+    assert archive.read("label") == b"1234"
+```
+
+</TabItem>
+<TabItem label="Go">
+
+With the [Go SDK](../sdks/go/#installation), save this as `main.go`
+and run `go run .`.
+
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io/fs"
+	"log"
+	"strings"
+
+	"github.com/brian14708/zstar/go"
+)
+
+type records struct{}
+
+func (records) Resolve(locator string) (zstar.Source, error) {
+	if locator != "record:7:v1" {
+		return nil, fs.ErrNotExist
+	}
+	return strings.NewReader("item-1234"), nil
+}
+
+func main() {
+	var data bytes.Buffer
+	w, err := zstar.NewWriter(&data)
+	if err != nil {
+		log.Fatal(err)
+	}
+	h := zstar.Header{Name: "label", Mode: 0o644}
+	extent := zstar.Extent{Kind: zstar.External, Locator: "record:7:v1", Offset: 5, Length: 4}
+	if err := w.WriteExtents(h, []zstar.Extent{extent}); err != nil {
+		log.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		log.Fatal(err)
+	}
+
+	src := bytes.NewReader(data.Bytes())
+	r, err := zstar.NewReader(src, zstar.ReaderOptions{Resolver: records{}})
+	if err != nil {
+		log.Fatal(err)
+	}
+	label, err := r.ReadFile("label")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(string(label)) // 1234
+}
+```
+
+</TabItem>
+</Tabs>
+
+The writer joins extents in order. Include at least one external extent.
+You can also include holes and ranges from frames already written to the
+archive. Each length must be positive. Leave the file size at zero to
+infer it or supply the sum of the lengths.
+
+For a nested path such as `docs/label`, add the `docs` directory before
+finishing the archive. All three SDKs require explicit parents when writing
+extents.
+
+## When a resolver runs
+
+Writing a reference, opening the archive, listing entries and opening a
+member never call the resolver. Inspect the selections with
+`member.metadata().extents` in Rust, `entry.extents` in Python or
+`entry.Extents()` in Go.
+
+A read resolves only the external extents it touches. Reading two bytes
+at offset 1 in `label` requests `[6, 8)` from `record:7:v1` and returns `23`.
+Even for this partial read, the reader checks that the **whole extent** fits.
+An eight-byte object would fail because `5 + 4` requires at least nine bytes.
+
+| SDK | Reading external bytes without a resolver |
+| --- | --- |
+| Rust | `ErrorKind::UnsupportedFeature` from `read_exact_at` |
+| Python | `zstar.ZstarError` with kind `zstar.ErrorKind.UNSUPPORTED_FEATURE` |
+| Go | `errors.Is(err, errors.ErrUnsupported)` |
+
+Ordinary tar tools extract a [text pointer](../reference/spec/core/#external-file-members)
+beginning with `version zstar-external-v1`. Indexed reads use the manifest.
+`verify()` (`Verify()` in Go) checks that the pointer agrees with the
+manifest without opening external objects. To check availability, read
+the referenced ranges. Verify any expected object digest in your application.
+
+## Provide a resolver
+
+Treat locators as untrusted input. Each is a verbatim UTF-8 string of
+1–4,096 bytes. Zstar reserves the exact string `zero:` and every ASCII
+case variant of the prefix `urn:zstar:self:`. Map known IDs to authorized objects and
+reject unknown IDs. Never pass an unchecked locator to a file opener or
+network client. Keep credentials out of locators because both the manifest
+and tar pointer expose them.
+
+Return the complete decoded object or a source that can read ranges from
+it. Report its decoded length and return exactly the requested bytes or
+fail. Use a content address, a versioned key or a permanent mapping from
+an opaque ID to one version. If that version is unavailable, return an
+error. Falling back to the latest version can silently change a file.
+
+- **Rust** — Pass a function or implement `ExternalResolver::open`.
+  Return a [`Source`](../sdks/rust/#custom-range-sources) with `size()`
+  and `read_range(range)`. Use an `async fn` with `zstar::aio::Archive`.
+- **Python** — Pass a function or an object with `open(locator)` as
+  `resolver=`. Return any [`zstar.types.Input`](../sdks/python/#storage),
+  including bytes, files, paths, URLs or a custom
+  [`Source`](../sdks/python/#custom-range-sources) with `size` and
+  `read_range(offset, length)`. Use `AsyncInput` and `AsyncSource` for async I/O.
+  Both `aopen` and the `zstar` fsspec filesystem accept async resolvers.
+- **Go** — Set `ReaderOptions.Resolver` on `NewReader` or `OpenReader`.
+  Implement `Resolve` or [adapt a function](../sdks/go/#external-content)
+  with `zstar.ResolverFunc`. Return a [`zstar.Source`](../sdks/go/#read-an-archive),
+  which combines `io.ReaderAt` with `Size() int64`. Both `Resolve` and
+  `ReadAt` must support concurrent calls.
+
+For remote objects, bind the locator to a specific S3 version ID or to
+an HTTP resource and its expected strong ETag. Use `If-Match` and check
+each range response. Discovering the latest version or ETag on every
+open only protects individual handles.
+
+Rust and Go use your own range adapter. In Go, return
+`zstar.ErrSnapshotChanged` if the version changes. With the
+[optional storage packages](../sdks/python/#storage), a Python resolver
+can return an S3 URL with `?versionId=...` or an immutable HTTP URL.
+The SDK checks each open handle. The resolver is responsible for the
+binding across opens. The archive's `storage_options` do not carry over
+to those URLs.
+
+## Use a file as a source
+
+Each SDK accepts the same inputs for an archive and a resolved object.
+Keep the file unchanged for the lifetime of the source. For an external
+object, make sure reopening the locator still selects the original bytes.
+
+| SDK | How to use an open file |
+| --- | --- |
+| [Rust](../sdks/rust/#blocking-and-async-io) | `FileSource::new(file)?` takes ownership of a `std::fs::File` on Unix and Windows. Call `into_inner()` to recover it or drop the source to close it. |
+| [Python](../sdks/python/#external-references) | Pass a seekable binary file directly. Zstar restores its cursor and leaves it open. Wrap it in `contextlib.closing(file)` to delegate cleanup. |
+| [Go](../sdks/go/#read-an-archive) | `zstar.NewFileSource(f)` gets the size of an open `*os.File` using `Stat`. `NewReader` borrows it. Zstar closes resolver results that implement `io.Closer` once, including on failure. |
+
+Rust's `FileSource` supports concurrent positional reads and checks for
+changes. For other `Read + Seek` readers, use `SeekSource::new(reader)?`.
+It serializes reads and restores the cursor. The async adapter is
+`zstar::aio::SeekSource`.
+
+In Go, a resolver can return `zstar.OpenFileSource(path)` for a fresh
+handle or `io.NewSectionReader(f, 0, size), nil` to lend a shared file.
+
+## Reuse open sources
+
+A reader can keep an open source to avoid resolving a locator repeatedly.
+The scopes below determine when handles are reused or released. The
+locator continues to identify the same bytes after a handle closes.
+
+| SDK | How long a source is reused |
+| --- | --- |
+| Rust | Streaming reads share sources across an `EntryReader` and its clones. Each `read_exact_at` call opens its own. |
+| Python | Streaming reads reuse sources until the member closes. Each `stream.read_range` or `archive.read` call opens its own. |
+| Go | `Read` and `ReadAt` share sources on the same open `*zstar.File`. Each `Entry.ReadAt` or `Reader.ReadFile` call opens its own. |
+
+When Rust reader clones first request the same locator concurrently,
+each can call the resolver. They keep one handle and drop the others.
+
+Close or drop the stream when done. Calls with their own sources release
+them on return. Each scope allows 4,096 distinct locators by default.
+A locator counts when resolution starts, even if the open fails. Repeated
+selections of the same locator share one slot.
+To change this limit, set `max_external_sources` on `ReaderOptions` in
+Rust or Python, or `MaxExternalSources` in Go. In Go, zero selects the
+default. In Rust and Python, zero prevents any external source from opening.
+
+## Copy files between archives
+
+**Materialize** to make a self-contained copy. Open the source with a
+resolver. The writer reads the logical bytes, stores them locally and
+preserves holes when GNU sparse 1.0 can represent them. The writer releases
+external sources after each member, even when copying a whole archive.
+
+**Reference** to keep external selections and holes without fetching their
+contents. For each local extent, the writer calls your `locate` function
+for an immutable locator to the **entire decoded frame**. It keeps the original
+offset and length. When copying between stores, preserve the bindings of
+all retained locators. A frame may also contain tar headers, padding and
+other members. Check access to all of those bytes before sharing a frame.
+
+| SDK | Writer methods |
+| --- | --- |
+| [Rust](../sdks/rust/#copy-members) | Use `materialize_entry` or `reference_entry` per member. For an async locator, use `reference_entry_async`. |
+| [Python](../sdks/python/#copy-members) | Use `materialize_entry` or `reference_entry` per member. For a whole archive use `materialize_archive` or `reference_archive`. |
+| [Go](../sdks/go/#copy-an-archive-or-selected-members) | Use `Materialize` or `Reference` per entry. Pass a Zstar reader to `AddFS` to materialize a whole archive. |
