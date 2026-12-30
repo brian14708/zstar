@@ -9,7 +9,7 @@ Run this command in your Go module. For a new project, run
 `go mod init example.com/zstar-demo` in an empty directory first.
 
 ```sh
-go get github.com/brian14708/zstar/go@v0.0.2
+go get github.com/brian14708/zstar/go
 ```
 
 The [SDK package](https://pkg.go.dev/github.com/brian14708/zstar/go)

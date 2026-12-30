@@ -8,7 +8,7 @@ with Rust 1.95 or newer.
 Add [`zstar`](https://crates.io/crates/zstar) to your Cargo project.
 
 ```sh
-cargo add zstar@0.0.2
+cargo add zstar
 ```
 
 Blocking I/O works by default. Add `--features async` to enable `zstar::aio`.

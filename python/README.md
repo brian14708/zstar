@@ -10,7 +10,7 @@ Install [`zstar-py`](https://pypi.org/project/zstar-py/) on CPython 3.11 or
 newer. Import it as `zstar`.
 
 ```sh
-python -m pip install zstar-py==0.0.2
+python -m pip install zstar-py
 ```
 
 Local files, buffers and streams need no extra packages. See [Storage](#storage)
@@ -314,9 +314,9 @@ for each call.
 Install the packages for the backends you use.
 
 ```sh
-python -m pip install 'zstar-py[fsspec]==0.0.2'  # fsspec and memory://
-python -m pip install 'fsspec[http]>=2025.10.0'  # HTTP and HTTPS
-python -m pip install s3fs                       # S3
+python -m pip install 'zstar-py[fsspec]'  # fsspec and memory://
+python -m pip install 'fsspec[http]'      # HTTP and HTTPS
+python -m pip install s3fs                # S3
 ```
 
 Pass HTTP `headers` or s3fs `client_kwargs` in `storage_options`. Select an
