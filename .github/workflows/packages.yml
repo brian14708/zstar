@@ -1,24 +1,178 @@
 name: Packages
+run-name: ${{ (github.event_name == 'push' || inputs.publish) && 'Publish' || 'Build' }} packages for ${{ inputs.tag || github.ref_name }}
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build (leave blank to build the selected ref)
+        type: string
+      publish:
+        description: Publish the specified tag to crates.io and PyPI
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: packages-${{ inputs.tag || github.ref_name }}
 jobs:
   build:
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        id: source
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
+      - name: Check package versions and release tag
+        id: version
+        shell: python
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+        run: |
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
+          python = tomllib.loads(Path("python/pyproject.toml").read_text())["project"]["version"]
+          if python != version:
+              raise SystemExit(f"Python version {python} does not match Rust version {version}")
+          tag = os.environ["TAG"]
+          if tag or os.environ["PUBLISH"].lower() == "true":
+              if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) or tag != f"v{version}":
+                  raise SystemExit(f"Expected release tag v{version}, got {tag!r}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={version}", file=output)
       - uses: cachix/install-nix-action@v32
       - uses: Swatinem/rust-cache@v2
-      - name: Build Rust packages and Python wheels
-        env:
-          UV_PYTHON_DOWNLOADS: automatic
-          UV_PYTHON_PREFERENCE: only-managed
-        run: nix develop --command just package 3.14t 3.15t
+      - name: Package and verify Rust crates
+        run: nix develop --command cargo package --locked -p zstar -p zstar-cli
+      - name: Build Python source distribution
+        run: nix develop --command uv build --sdist --package zstar-py --out-dir dist/python
       - uses: actions/upload-artifact@v7
         with:
-          name: zstar-packages
-          path: |
-            target/package/*.crate
-            dist/python/
+          name: rust-packages
+          path: target/package/*.crate
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-sdist
+          path: dist/python/*.tar.gz
+          if-no-files-found: error
+
+  wheels:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      UV_PYTHON_DOWNLOADS: automatic
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.5"
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-sdist
+          path: dist
+      - name: Build wheels from the source distribution
+        run: |
+          uv python install --no-bin 3.11 3.14t 3.15t
+          mkdir source
+          tar -xzf dist/*.tar.gz -C source --strip-components=1
+          cd source
+          builder="maturin==1.17.3"
+          args=(build --release --locked --out ../wheels)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            builder="maturin[zig]==1.17.3"
+            args+=(--zig --compatibility manylinux_2_28)
+          else
+            args+=(--compatibility pypi)
+          fi
+          uvx --from "$builder" maturin "${args[@]}" -i "$(uv python find 3.11)"
+          uvx --from "$builder" maturin "${args[@]}" --no-default-features \
+            -i "$(uv python find 3.14t)" "$(uv python find 3.15t)"
+      - name: Test each installed wheel
+        run: |
+          for py in 3.11 3.14t 3.15t; do
+            uv sync --locked --only-group backends --only-group test --only-group s3-test --python "$py"
+            uv pip install --no-index --find-links wheels zstar-py
+            uv run --no-sync python -I -m pytest -q python/tests
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-wheels-${{ matrix.os }}
+          path: wheels/*.whl
+          if-no-files-found: error
+
+  publish-crates:
+    needs: [build, wheels]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+      - uses: actions/download-artifact@v8
+        with:
+          name: rust-packages
+          path: dist
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish missing crates in dependency order
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          for crate in zstar zstar-cli; do
+            status=$(curl -sS --retry 3 -A "zstar-release ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)" \
+              -o "$RUNNER_TEMP/version.json" -w '%{http_code}' "https://crates.io/api/v1/crates/$crate/$VERSION")
+            case "$status" in
+              404) nix develop --command cargo publish --locked --registry crates-io -p "$crate" ;;
+              200)
+                checksum=$(jq -er '.version | select(.yanked == false) | .checksum' "$RUNNER_TEMP/version.json")
+                echo "$checksum  dist/$crate-$VERSION.crate" | sha256sum --check
+                ;;
+              *) echo "Checking $crate $VERSION on crates.io failed (HTTP $status)" >&2; exit 1 ;;
+            esac
+          done
+
+  publish-pypi:
+    needs: [build, wheels]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: python-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
