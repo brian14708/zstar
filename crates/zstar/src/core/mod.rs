@@ -6,7 +6,7 @@ mod page;
 mod verify;
 pub(crate) mod writer;
 
-use std::{future::Future, ops::Range, sync::Arc};
+use std::{ops::Range, sync::Arc};
 
 use bytes::Bytes;
 #[cfg(feature = "bindings")]

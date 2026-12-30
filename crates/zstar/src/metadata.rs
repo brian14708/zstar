@@ -94,7 +94,9 @@ pub enum ExtentSource {
 }
 
 /// A byte range contributing to a regular file's logical contents.
+/// Construct one with [`Extent::local`], [`Extent::external`], or [`Extent::zero`].
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct Extent {
     /// The source of this extent.
     pub source: ExtentSource,
@@ -165,8 +167,10 @@ impl Extent {
 ///
 /// Optional extension values are validated and retained for archive copies.
 /// Archive handles expose this value immutably. Detached copies may be edited
-/// without changing what those handles read.
+/// without changing what those handles read. Use [`crate::WriteEntry`] to
+/// describe a new member.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct Entry {
     /// Exact relative archive path, validated when read from an archive.
     pub path: String,
@@ -597,12 +601,12 @@ mod tests {
             "https://example.com/a#fragment",
             "application key",
         ] {
-            assert!(check_locator(locator).is_ok());
+            check_locator(locator).unwrap();
         }
         for locator in ["", "zero:", &"é".repeat(2049)] {
             assert!(check_locator(locator).is_err());
         }
-        assert!(check_locator(&"é".repeat(2048)).is_ok());
+        check_locator(&"é".repeat(2048)).unwrap();
     }
 
     #[test]

@@ -4,7 +4,9 @@ use crate::{Entry, EntryKind, ExtensionFields, Limits};
 
 /// Metadata for a new member.
 /// Paths may arrive in any order. Parents must exist by finalization.
+/// Start with [`WriteEntry::file`], [`WriteEntry::directory`], or [`WriteEntry::symlink`].
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct WriteEntry {
     /// Relative archive path with explicit parent directories.
     pub path: String,
@@ -26,6 +28,34 @@ pub struct WriteEntry {
 }
 
 impl WriteEntry {
+    /// Set Unix permission and special mode bits, checked when adding the member.
+    #[must_use]
+    pub const fn with_mode(mut self, mode: u16) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Set the numeric user identifier.
+    #[must_use]
+    pub const fn with_uid(mut self, uid: u64) -> Self {
+        self.uid = uid;
+        self
+    }
+
+    /// Set the numeric group identifier.
+    #[must_use]
+    pub const fn with_gid(mut self, gid: u64) -> Self {
+        self.gid = gid;
+        self
+    }
+
+    /// Set the modification time in nanoseconds relative to the Unix epoch.
+    #[must_use]
+    pub const fn with_mtime_ns(mut self, mtime_ns: i64) -> Self {
+        self.mtime_ns = mtime_ns;
+        self
+    }
+
     /// Attach validated optional attributes to this entry.
     #[must_use]
     pub fn with_attributes(mut self, attributes: ExtensionFields) -> Self {
@@ -103,6 +133,10 @@ impl WriteEntry {
 /// Override individual fields with struct update syntax.
 /// `WriterOptions { compression_level: 6, ..WriterOptions::default() }`.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "support struct updates from Default"
+)]
 pub struct WriterOptions {
     /// Maximum decoded bytes per tar frame; must be positive. Defaults to 1 MiB.
     pub frame_size: usize,

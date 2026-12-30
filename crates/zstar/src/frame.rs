@@ -384,7 +384,11 @@ mod tests {
             ErrorKind::MalformedFrame
         );
         for end in 0..size {
-            assert!(decode(&bytes[..end], &limits).is_err());
+            assert_eq!(
+                decode(&bytes[..end], &limits).unwrap_err().kind(),
+                ErrorKind::MalformedFrame,
+                "truncated at byte {end}"
+            );
         }
     }
 

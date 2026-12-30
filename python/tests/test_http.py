@@ -253,7 +253,7 @@ async def test_lost_external_version_only_affects_its_own_handle(origin):
     with zstar.open(data, "w") as writer:
         writer.add_extents(
             zstar.Entry("pair"),
-            [zstar.Extent.external(name, 0, 1) for name in ("remote", "other")],
+            [zstar.Extent.external(name, offset=0, length=1) for name in ("remote", "other")],
         )
 
     def resolve(locator):

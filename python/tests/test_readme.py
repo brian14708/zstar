@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 _README = Path(__file__).parents[1] / "README.md"
-_EXAMPLES = re.findall(r"```python\n(.*?)\n```", _README.read_text(encoding="utf-8"), re.S)
+_EXAMPLES = re.findall(r"```python\n(.*?)\n```", _README.read_text(encoding="utf-8"), re.DOTALL)
 
 
 @pytest.mark.parametrize(

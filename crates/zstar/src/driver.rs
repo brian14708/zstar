@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    future::{Future, ready},
+    future::ready,
     ops::Range,
     pin::pin,
     sync::{Arc, Mutex, OnceLock, PoisonError},

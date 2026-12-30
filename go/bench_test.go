@@ -9,16 +9,18 @@ import (
 )
 
 func (s *recorder) report(b *testing.B) {
+	b.Helper()
 	b.ReportMetric(float64(s.calls.Load())/float64(b.N), "reads/op")
 	b.ReportMetric(float64(s.bytes.Load())/float64(b.N), "fetched-B/op")
 }
 
-func scanArchive(b *testing.B, r *Reader) {
+func scanArchive(r *Reader) error {
 	for _, err := range r.Entries() {
 		if err != nil {
-			b.Fatal(err)
+			return err
 		}
 	}
+	return nil
 }
 
 func BenchmarkReader(b *testing.B) {
@@ -40,7 +42,7 @@ func BenchmarkReader(b *testing.B) {
 			var buf [7]byte
 			switch mode {
 			case "scan-warm":
-				scanArchive(b, r)
+				must(b, scanArchive(r))
 			case "range-warm":
 				mustReadAt(b, small, buf[:], 0)
 			}
@@ -58,7 +60,9 @@ func BenchmarkReader(b *testing.B) {
 					}
 					switch mode {
 					case "scan-warm", "scan-cold":
-						scanArchive(b, r)
+						if err := scanArchive(r); err != nil {
+							b.Fatal(err)
+						}
 					case "readdir-cold":
 						if list, err := r.ReadDir("."); err != nil || len(list) != 2 {
 							b.Fatalf("listed %d entries: %v", len(list), err)
@@ -94,6 +98,7 @@ func BenchmarkReader(b *testing.B) {
 }
 
 func benchmarkStream(b *testing.B, e Entry) {
+	b.Helper()
 	b.SetBytes(int64(e.Header().Size))
 	for b.Loop() {
 		f, err := e.Open()

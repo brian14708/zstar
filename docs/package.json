@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "node scripts/sync-content.mjs && astro dev --force",
-    "check": "node scripts/sync-content.mjs && astro check",
+    "check": "node scripts/sync-content.mjs && astro check --minimumFailingSeverity warning",
     "build": "pnpm run check && astro build --force",
     "preview": "astro preview"
   },

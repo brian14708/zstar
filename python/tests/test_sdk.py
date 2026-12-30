@@ -32,7 +32,7 @@ def example() -> bytes:
             io.BytesIO(b"foo"),
         )
         writer.add(Entry.symlink("link", "../docs/readme.txt"))
-        writer.add_extents(Entry("ref"), [Extent.external("foo", 1, 3)])
+        writer.add_extents(Entry("ref"), [Extent.external("foo", offset=1, length=3)])
         writer.add(Entry("sparse", 20), b"abc", ranges=[(5, 8)])
     assert not buffer.closed
     return buffer.getvalue()
@@ -43,7 +43,7 @@ async def test_line_reads_reuse_ranges_without_changing_other_cursor_operations(
     data = b"first\nnext\n" + b"a" * (2 * io.DEFAULT_BUFFER_SIZE) + b"\nend"
     archive = io.BytesIO()
     with zstar.open(archive, "w") as writer:
-        writer.add_extents(Entry("log"), [Extent.external("key", 0, len(data))])
+        writer.add_extents(Entry("log"), [Extent.external("key", offset=0, length=len(data))])
 
     calls = []
 
@@ -116,7 +116,11 @@ async def test_readline_stops_before_an_unavailable_extent():
     output = io.BytesIO()
     with zstar.open(output, "w") as writer:
         writer.add_extents(
-            Entry("log"), [Extent.external("ok", 0, 5), Extent.external("missing", 0, 3)]
+            Entry("log"),
+            [
+                Extent.external("ok", offset=0, length=5),
+                Extent.external("missing", offset=0, length=3),
+            ],
         )
 
     def resolve(locator):
@@ -227,11 +231,11 @@ def test_defaults_and_options():
         ReaderOptions().footer_prefetch_bytes = 0
     with pytest.raises(TypeError):
         WriterOptions(123)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="compression_level"):
         WriterOptions(compression_level=10)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="max_read_bytes"):
         Limits(max_read_bytes=-1)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="archive mode"):
         zstar.open(b"", "x")
     with pytest.raises(TypeError):
         zstar.open(b"", options=WriterOptions())
@@ -249,13 +253,44 @@ def test_entry_metadata_defaults_and_validation():
     with pytest.raises(TypeError):
         Entry("f", 4, 0o640)
     with pytest.raises(TypeError):
-        Entry("ref", extents=[Extent.external("id", 0, 4)])
+        Entry("ref", extents=[Extent.external("id", offset=0, length=4)])
+
+
+def test_extent_coordinates_are_keyword_only():
+    assert Extent.local(frame_offset=20, frame_size=50, offset=3, length=7) == Extent(
+        "local", offset=3, length=7, frame_offset=20, frame_size=50
+    )
+    assert Extent.external("id", offset=3, length=7) == Extent(
+        "external", offset=3, length=7, locator="id"
+    )
+    assert Extent.zero(7) == Extent("zero", offset=0, length=7)
+    with pytest.raises(TypeError):
+        Extent("zero", 0, 7)
+    with pytest.raises(TypeError):
+        Extent.local(20, 50, 3, 7)
+    with pytest.raises(TypeError):
+        Extent.external("id", 3, 7)
+
+
+def test_extent_validation():
     with pytest.raises(ValueError, match="length"):
         Extent.zero(0)
     with pytest.raises(ValueError, match="frame_size"):
-        Extent.local(0, 0, 0, 1)
+        Extent.local(frame_offset=0, frame_size=0, offset=0, length=1)
     with pytest.raises(ValueError, match="locator"):
-        Extent.external("", 0, 1)
+        Extent.external("", offset=0, length=1)
+
+
+def test_metadata_only_entries_preserve_custom_fields():
+    directory = Entry.directory("dir", mode=0, uid=23, gid=45, mtime_ns=-1)
+    link = Entry.symlink("link", "./dir", mode=0o740, uid=7, gid=8, mtime_ns=9)
+    output = io.BytesIO()
+    with zstar.open(output, "w") as writer:
+        writer.add(directory)
+        writer.add(link)
+    with zstar.open(output) as reader:
+        assert reader.get("dir") == directory
+        assert reader.get("link") == link
 
 
 def test_reader_entries_can_be_reused_with_new_content(example):
@@ -279,7 +314,7 @@ async def test_add_validates_inputs_before_writing():
     empty = Entry(Path("docs/empty"))
     link = Entry.symlink(Path("latest"), PureWindowsPath(r"docs\empty"))
     external = Entry(Path("ref"))
-    extents = [Extent.external("key", 0, 1)]
+    extents = [Extent.external("key", offset=0, length=1)]
     stream = io.BytesIO(b"unused")
     sync, asynchronous = io.BytesIO(), io.BytesIO()
     with zstar.open(sync, "w") as writer:
@@ -307,7 +342,7 @@ async def test_add_validates_inputs_before_writing():
             await writer.add_extents(external, [1])
         with pytest.raises(ValueError, match="regular file"):
             await writer.add_extents(link, extents)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="external extent"):
             await writer.add_extents(external, [Extent.zero(1)])
         with pytest.raises(TypeError, match="check_eof"):
             await writer.add("docs", b"", check_eof=False)
@@ -378,7 +413,7 @@ def test_multi_page_and_independent_cursors(example):
         assert first.tell() == 2
         assert second.tell() == 0
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="closed"):
         archive.get("data")
     assert first.seek(20) == 20
     assert first.read() == b""
@@ -392,7 +427,7 @@ def test_multi_page_and_independent_cursors(example):
     assert list(second) == [b"hello\n", b"world!\n"]
     first.close()
     second.close()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="closed"):
         first.read()
     assert source.tell() == 6
     assert not source.closed
@@ -412,9 +447,9 @@ async def test_archive_reads_follow_binary_stream_semantics(example):
             ]:
                 assert reader.read(path, size, offset=offset) == expected
                 assert await async_reader.read(path, size, offset=offset) == expected
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="negative seek"):
                 reader.read(path, offset=-1)
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="negative seek"):
                 await async_reader.read(path, offset=-1)
 
 
@@ -462,9 +497,9 @@ async def test_member_range_bounds_and_position(example):
             assert sync.read(1) == await member.read(1) == b"f"
             assert sync.read_range(3, 0) == await member.read_range(3, 0) == b""
             for offset, length in [(4, 0), (2, 2), (0, 2**64 - 1), (2**64 - 1, 1)]:
-                with pytest.raises(ValueError):
+                with pytest.raises(ValueError, match="logical file range"):
                     sync.read_range(offset, length)
-                with pytest.raises(ValueError):
+                with pytest.raises(ValueError, match="logical file range"):
                     await member.read_range(offset, length)
             with pytest.raises(zstar.ZstarError) as sync_error:
                 sync.read_range(0, 3)
@@ -489,7 +524,7 @@ async def test_binary_buffers_use_byte_sizes_and_snapshot_mutable_inputs():
         writer.add("array", values)
         writer.add(Entry("matrix", matrix.nbytes), matrix)
         writer.add(Entry("runs", 8), sliced, ranges=iter([(2, 6)]))
-        writer.add_extents(Entry("external"), [Extent.external("id", 1, 3)])
+        writer.add_extents(Entry("external"), [Extent.external("id", offset=1, length=3)])
     encoded = array("B", output.getvalue())
     with zstar.open(encoded, resolver=lambda _: values) as reader:
         del encoded[:]
@@ -506,7 +541,7 @@ async def test_binary_buffers_use_byte_sizes_and_snapshot_mutable_inputs():
         await writer.add("matrix", matrix)
         await writer.add(Entry("array", len(data)), values)
         await writer.add(Entry("runs", 8), sliced, ranges=[(0, 4)])
-        await writer.add_extents(Entry("external"), [Extent.external("id", 0, 4)])
+        await writer.add_extents(Entry("external"), [Extent.external("id", offset=0, length=4)])
     encoded = array("B", output.getvalue())
     async with zstar.aopen(encoded, resolver=lambda _: sliced) as reader:
         del encoded[:]
@@ -612,7 +647,7 @@ async def test_async_reader_and_copy(tmp_path: Path, example):
     assert (await archive.get("data")).mtime_ns == -123456789
     stream = await archive.open("docs/readme.txt")
     await archive.close()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="closed"):
         await archive.read("data")
     async with stream:
         assert stream.seek(77) == 77

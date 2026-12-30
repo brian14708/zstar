@@ -1,6 +1,6 @@
 use std::{
     fmt,
-    future::{Future, ready},
+    future::ready,
     io::{self, Read, Seek, SeekFrom, Write},
     ops::Range,
 };

@@ -5,56 +5,106 @@ linters:
   default: standard
   enable:
     - asasalint
+    - asciicheck
     - bidichk
     - bodyclose
     - canonicalheader
+    - containedctx
     - contextcheck
+    - copyloopvar
+    - dogsled
+    - dupword
     - durationcheck
+    - errname
     - errorlint
     - exhaustive
     - fatcontext
     - forcetypeassert
     - gocheckcompilerdirectives
+    - gochecknoinits
+    - gochecksumtype
+    - gocritic
+    - godoclint
+    - godot
+    - gomoddirectives
+    - goprintffuncname
     - iface
-    - copyloopvar
+    - intrange
+    - iotamixing
+    - makezero
+    - mirror
+    - misspell
+    - modernize
+    - nakedret
     - nilerr
     - nilnesserr
     - noctx
+    - nolintlint
     - nosprintfhostport
     - perfsprint
     - prealloc
     - predeclared
-    - makezero
-    - mirror
     - reassign
-    - usestdlibvars
-    - wastedassign
-    - gocritic
-    - intrange
-    - modernize
+    - recvcheck
     - revive
+    - testableexamples
+    - thelper
+    - tparallel
     - unconvert
     - unparam
-    - nolintlint
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
   settings:
     errcheck:
       check-type-assertions: true
       check-blank: true
+    govet:
+      enable-all: true
+      # Keep public struct layouts and idiomatic short-lived error bindings.
+      disable: [fieldalignment, shadow]
+    nakedret:
+      max-func-lines: 0
+    staticcheck:
+      checks: ["all"]
+    thelper:
+      tb:
+        name: false # The shared test and benchmark helpers take t testing.TB.
     revive:
       rules:
         - name: exported
           arguments: [disable-stuttering-check]
-        - name: var-naming
-        - name: error-naming
-        - name: error-strings
-        - name: error-return
+        - name: blank-imports
+        - name: constant-logical-expr
         - name: context-as-argument
         - name: context-keys-type
-        - name: receiver-naming
+        - name: datarace
+        - name: defer
+        - name: duplicated-imports
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: identical-branches
+        - name: if-return
+        - name: import-shadowing
         - name: indent-error-flow
-        - name: unreachable-code
+        - name: modifies-value-receiver
+        - name: range-val-address
+        - name: receiver-naming
         - name: redefines-builtin-id
+        - name: string-of-int
+        - name: struct-tag
         - name: superfluous-else
+        - name: time-equal
+        - name: time-naming
+        - name: unconditional-recursion
+        - name: unnecessary-stmt
+        - name: unreachable-code
+        - name: useless-break
+        - name: var-naming
+        - name: waitgroup-by-value
     nolintlint:
       require-explanation: true
       require-specific: true

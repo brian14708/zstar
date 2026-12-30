@@ -125,7 +125,7 @@ func (w *Writer) materialize(m pendingMember, e Entry) (err error) {
 		w.failure = errIncomplete
 		if cleanup := c.release(); cleanup != nil {
 			err = errors.Join(err, named("copy", m.Name, cleanup))
-			*w = Writer{failure: err}
+			w.writerState = writerState{failure: err}
 		} else {
 			w.failure = previous
 		}

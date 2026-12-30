@@ -56,6 +56,8 @@
               actionlint
               shellcheck
               nixfmt
+              deadnix
+              statix
             ];
             RUST_BACKTRACE = "1";
           };

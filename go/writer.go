@@ -39,6 +39,12 @@ func (o *WriterOptions) defaultEncoder() bool {
 // its operations and publishes the destination only after Close succeeds.
 // A Writer must not be copied.
 type Writer struct {
+	_ noCopy
+	writerState
+}
+
+// AddFS can move the stream state while the caller retains the original Writer.
+type writerState struct {
 	*writerBuffers
 	dst                   io.Writer
 	opts                  WriterOptions
@@ -379,7 +385,7 @@ func (w *Writer) FlushEntry(name string) ([]Extent, error) {
 	if slices.Contains(w.pending, m) {
 		w.failure = errIncomplete
 		if err := w.flushBatch(); err != nil {
-			*w = Writer{failure: named("flush", name, err)}
+			w.writerState = writerState{failure: named("flush", name, err)}
 			return nil, w.failure
 		}
 		w.failure = nil
@@ -431,6 +437,12 @@ func (w *Writer) Close() error {
 		}
 		defaultEncoders.Put(w.writerBuffers)
 	}
-	*w = Writer{closed: true, failure: err}
+	w.writerState = writerState{closed: true, failure: err}
 	return err
 }
+
+// The copylocks analyzer recognizes this marker via its pointer methods.
+type noCopy struct{}
+
+func (*noCopy) Lock()   {}
+func (*noCopy) Unlock() {}

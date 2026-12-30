@@ -6,7 +6,7 @@ from array import array
 from collections.abc import Mapping
 from contextlib import aclosing, closing
 from datetime import datetime
-from io import BytesIO
+from io import BytesIO, IOBase
 from pathlib import Path
 from typing import BinaryIO, assert_type
 
@@ -67,7 +67,9 @@ def filesystem(data: bytes) -> None:
         assert_type(fs.cat_file("f", -2), bytes)
         assert_type(fs.modified("f"), datetime)
         assert_type(fs.readlink("link"), str)
-        with fs.open(Path("f")) as binary, fs.open("f", "rt") as text:
+        with fs.open("f", "rb", 4096, {}, "gzip") as compressed:
+            assert_type(compressed, IOBase)
+        with fs.open(Path("f")) as binary, fs.open("f", "rt", 4096) as text:
             assert_type(binary.name, str)
             assert_type(binary.mode, str)
             assert_type(binary.size, int | None)
@@ -75,7 +77,7 @@ def filesystem(data: bytes) -> None:
             assert_type(text.read(), str)
     with ZstarFileSystem(BytesIO(), "w") as fs:
         fs.pipe_file("f", array("B", data))
-        with fs.open("g", "wb") as output:
+        with fs.open("g", "wb", 4096) as output:
             assert_type(output.write(data), int)
 
 
@@ -87,7 +89,9 @@ async def standard_async_io(body: asyncio.StreamReader, output: asyncio.StreamWr
         await writer.add(zstar.Entry.symlink(Path("link"), Path("body")))
         await writer.add(path=zstar.Entry("body", 2), data=body, check_eof=False)
         await writer.add(zstar.Entry("sparse", 3), body, ranges=[(1, 2)])
-        await writer.add_extents(zstar.Entry(Path("ref")), [zstar.Extent.external("id", 0, 1)])
+        await writer.add_extents(
+            zstar.Entry(Path("ref")), [zstar.Extent.external("id", offset=0, length=1)]
+        )
         await writer.add_path(Path("local"))
         assert_type(await writer.flush_entry("body"), tuple[zstar.Extent, ...])
 
@@ -133,11 +137,18 @@ def blocking(data: bytes, output: BytesIO) -> None:
     assert_type(writer.version_id, str | None)
 
 
+def extent_constructors() -> None:
+    assert_type(zstar.Extent("zero", offset=0, length=3), zstar.Extent)
+    assert_type(zstar.Extent.zero(3), zstar.Extent)
+    assert_type(zstar.Extent.external("id", offset=1, length=3), zstar.Extent)
+    assert_type(zstar.Extent.local(frame_offset=0, frame_size=40, offset=1, length=3), zstar.Extent)
+
+
 def attributes(data: bytes) -> None:
     attrs: Mapping[str, zstar.ExtensionValue] = {"x-user": {"flags": (True, 1, b"v")}}
     with zstar.open(BytesIO(), "w") as writer:
         writer.add(zstar.Entry("f", len(data), optional_attributes=attrs), data)
-        extents = [zstar.Extent.external("source", 0, 1)]
+        extents = [zstar.Extent.external("source", offset=0, length=1)]
         writer.add_extents(zstar.Entry("ref", optional_attributes=attrs), extents)
 
 

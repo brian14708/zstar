@@ -49,6 +49,33 @@ fn external_extents() -> Vec<Extent> {
     vec![Extent::external("https://example.com/object.zst", 0, 3)]
 }
 
+#[test]
+fn write_entry_builders_preserve_member_details() {
+    for (entry, mode) in [
+        (WriteEntry::file("file", 3), 0o644),
+        (WriteEntry::directory("dir"), 0o755),
+        (WriteEntry::symlink("link", "file"), 0o777),
+    ] {
+        assert_eq!(
+            (entry.mode, entry.uid, entry.gid, entry.mtime_ns),
+            (mode, 0, 0, 0)
+        );
+        let custom = entry
+            .clone()
+            .with_mode(0)
+            .with_uid(12)
+            .with_gid(34)
+            .with_mtime_ns(-56);
+        assert_eq!(
+            (custom.mode, custom.uid, custom.gid, custom.mtime_ns),
+            (0, 12, 34, -56)
+        );
+        assert_eq!(custom.path, entry.path);
+        assert_eq!(custom.kind, entry.kind);
+        assert_eq!(custom.size, entry.size);
+    }
+}
+
 fn finish_archive(mut writer: Writer<Vec<u8>>) -> Archive<Bytes> {
     writer.finish().unwrap();
     Archive::from_bytes(writer.into_inner()).unwrap()
@@ -422,12 +449,10 @@ fn emitted_metadata_uses_the_current_wire_schema() {
 #[test]
 fn plain_ustar_preserves_representable_metadata() {
     let mut writer = Writer::new(Vec::new()).unwrap();
-    let member = WriteEntry {
-        uid: (1 << 21) - 1,
-        gid: 123,
-        mtime_ns: 42_000_000_000,
-        ..WriteEntry::file("plain", 1)
-    };
+    let member = WriteEntry::file("plain", 1)
+        .with_uid((1 << 21) - 1)
+        .with_gid(123)
+        .with_mtime_ns(42_000_000_000);
     writer.add(member.clone(), b"x".as_slice()).unwrap();
     // Fill both ustar path fields, preserving the backslash as a literal byte.
     let prefix = "p".repeat(155);
@@ -930,13 +955,11 @@ fn arbitrary_order_roundtrips_metadata_payloads_and_physical_tar_extents() {
         .collect::<Vec<_>>();
     let mut writer = Writer::with_options(Vec::new(), options()).unwrap();
     writer.add_bytes("z", b"Z").unwrap();
-    let file = WriteEntry {
-        mode: 0o6751,
-        uid: u64::MAX,
-        gid: u64::MAX - 1,
-        mtime_ns: i64::MIN,
-        ..WriteEntry::file(&name, payload.len() as u64)
-    };
+    let file = WriteEntry::file(&name, payload.len() as u64)
+        .with_mode(0o6751)
+        .with_uid(u64::MAX)
+        .with_gid(u64::MAX - 1)
+        .with_mtime_ns(i64::MIN);
     writer.add(file.clone(), payload.as_slice()).unwrap();
     writer.add_metadata(WriteEntry::directory(&parent)).unwrap();
     let target = ".././a//b/λ/".repeat(30);
@@ -1779,7 +1802,6 @@ fn async_locator_cancellation_and_errors_allow_retry() {
 fn cancelling_an_async_add_prevents_finalization() {
     use futures_util::io::{AsyncRead, Cursor};
     use std::{
-        future::Future,
         pin::{Pin, pin},
         task::{Context, Poll, Waker},
     };
@@ -1817,7 +1839,6 @@ fn cancelling_an_async_add_prevents_finalization() {
 fn cancelling_async_finalization_during_flush_poisons_the_writer() {
     use futures_util::io::AsyncWrite;
     use std::{
-        future::Future,
         pin::{Pin, pin},
         task::{Context, Poll, Waker},
     };

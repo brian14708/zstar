@@ -73,6 +73,25 @@ explicitly in any order before `finish()`.
 | `add_sparse` | A `WriteEntry::file` with its logical size, ordered disjoint ranges and a reader supplying their bytes in order. Gaps read as zeros. |
 | `add_extents` | A `WriteEntry::file` and a `Vec<Extent>` with at least one external extent. |
 
+`Entry`, `WriteEntry` and `Extent` are non-exhaustive. Read `Entry` from a
+member's `metadata()` and use `..` when destructuring these types. Create
+new members with the `WriteEntry` constructors and select ranges with
+`Extent::local`, `Extent::external` or `Extent::zero`.
+
+Use the builder methods to change permissions, ownership and the modification
+time in nanoseconds since the Unix epoch.
+
+```rust
+use zstar::WriteEntry;
+
+let entry = WriteEntry::file("report", 3)
+    .with_mode(0o640)
+    .with_uid(1000)
+    .with_gid(100)
+    .with_mtime_ns(1_700_000_000_000_000_000);
+assert_eq!(entry.mode, 0o640);
+```
+
 `add_sparse` merges adjacent ranges. Each resulting data run except
 the last must have a length divisible by 512 bytes. Use an empty slice of
 ranges for an all-hole file.
@@ -89,13 +108,14 @@ publishing. Dropping the writer or calling `into_inner()` skips this step.
 
 Attach `x-` fields to a `WriteEntry`. Values can be
 integers, booleans, UTF-8 text, bytes, arrays or maps with unique text keys.
+Include a fallback arm when matching the non-exhaustive `ExtensionValue` enum.
 
 ```rust
 use zstar::{Archive, ExtensionFields, ExtensionValue, WriteEntry, Writer};
 
 fn main() -> zstar::Result<()> {
     let revision = ExtensionValue::Unsigned(7);
-    let fields = ExtensionFields::try_new([("x-revision".into(), revision.clone())])?;
+    let fields = ExtensionFields::try_new([("x-revision".into(), revision)])?;
     let entry = WriteEntry::file("report", 3).with_attributes(fields);
 
     let mut writer = Writer::new(Vec::new())?;
@@ -105,7 +125,11 @@ fn main() -> zstar::Result<()> {
     let archive = Archive::from_bytes(writer.into_inner())?;
     let report = archive.get("report")?.expect("report was written");
     let attrs = &report.metadata().optional_attributes;
-    assert_eq!(attrs.get("x-revision"), Some(&revision));
+    let revision = match attrs.get("x-revision") {
+        Some(ExtensionValue::Unsigned(n)) => Some(*n),
+        _ => None,
+    };
+    assert_eq!(revision, Some(7));
     archive.verify()
 }
 ```

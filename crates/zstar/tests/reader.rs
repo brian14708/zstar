@@ -14,7 +14,7 @@ use std::{
 };
 #[cfg(feature = "async")]
 use std::{
-    future::{Future, poll_fn},
+    future::poll_fn,
     pin::pin,
     sync::atomic::{AtomicUsize, Ordering},
     task::{Context, Poll, Waker},
@@ -184,7 +184,7 @@ fn terminal_signatures_distinguish_unsupported_versions_from_invalid_input() {
         let signature_at = bytes.len() - signature.len();
         bytes[signature_at..].copy_from_slice(signature);
         let bytes = Bytes::from(bytes);
-        assert_eq!(Archive::new(bytes.clone()).unwrap_err().kind(), kind);
+        assert_eq!(Archive::new(&bytes).unwrap_err().kind(), kind);
         #[cfg(feature = "async")]
         assert_eq!(block_on(aio::Archive::new(bytes)).unwrap_err().kind(), kind);
     }

@@ -134,7 +134,9 @@ impl Validator<'_> {
 }
 
 /// Values allowed in manifest extensions, with maps normalized for comparison.
+/// Match with a fallback arm to accommodate future extension types.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Value {
     /// A nonnegative integer.
     Unsigned(u64),

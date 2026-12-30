@@ -122,14 +122,14 @@ def test_indexed_lookups_and_cached_listing(monkeypatch, archive_bytes):
         info["size"] = -1
         assert fs.info("docs/readme.txt")["size"] == 12
         for path in ["docs//file", "docs/../file", "./x", "x\0", "é" * 128]:
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="invalid archive path"):
                 fs.exists(path)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="invalid archive path"):
             fs.glob("docs//*.txt")
         with pytest.raises(io.UnsupportedOperation):
             fs.pipe_file("other", b"x")
     assert fs.closed
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="filesystem is closed"):
         fs.ls("")
 
 
@@ -229,6 +229,20 @@ def test_positional_arguments_match_the_synchronous_fsspec_api(tmp_path):
         assert fs.find("copy", None, True, True) == {
             name: fs.info(name) for name in ("copy", "copy/top")
         }
+
+
+def test_positional_open_options_preserve_text_and_binary_modes():
+    output = io.BytesIO()
+    with (
+        ZstarFileSystem(output, "w") as fs,
+        fs.open("text", "wt", 4096, {}, "gzip", encoding="utf-16", newline="\r\n") as member,
+    ):
+        member.write("café\n")
+    with ZstarFileSystem(output) as fs:
+        with fs.open("text", "rb", 4096, {}, "gzip") as binary:
+            assert binary.read() == "café\r\n".encode("utf-16")
+        with fs.open("text", "rt", 4096, {}, "gzip", encoding="utf-16") as text:
+            assert text.read() == "café\n"
 
 
 def test_local_chained_urls(tmp_path, archive_bytes):
@@ -369,7 +383,11 @@ def test_chained_write_needs_archive_context_before_staging(tmp_path):
         ):
             pytest.fail("the chained write opened without an archive context")
     fs, name = fsspec.core.url_to_fs(url, zstar={"mode": "w"})
-    with pytest.raises(RuntimeError, match="user"), fs, fs.open(name, "wb") as member:
+    with (  # noqa: PT012 - abort after a partial write
+        pytest.raises(RuntimeError, match="user"),
+        fs,
+        fs.open(name, "wb") as member,
+    ):
         member.write(b"partial")
         raise RuntimeError("user")
     assert path.read_bytes() == b"previous"
@@ -683,7 +701,10 @@ def test_wrapped_members_commit_only_on_success(tmp_path, mode, codec):
     with ZstarFileSystem(path) as fs, fs.open("member", "rb", compression=codec) as f:
         assert f.read() == payload.encode()
     with ZstarFileSystem(path, mode="w") as fs:
-        with pytest.raises(RuntimeError, match="discard"), fs.open("member", mode, **options) as f:
+        with (  # noqa: PT012 - discard the buffered write
+            pytest.raises(RuntimeError, match="discard"),
+            fs.open("member", mode, **options) as f,
+        ):
             f.write(data)
             raise RuntimeError("discard")
         assert f.closed and fs.closed
@@ -695,7 +716,10 @@ def test_wrapped_members_commit_only_on_success(tmp_path, mode, codec):
 def test_unclosed_member_cannot_be_published_by_garbage_collection(tmp_path, mode, codec):
     path = tmp_path / "archive"
     path.write_bytes(b"old")
-    with pytest.raises(RuntimeError, match="open writable"), ZstarFileSystem(path, mode="w") as fs:
+    with (  # noqa: PT012 - collect the member before exit
+        pytest.raises(RuntimeError, match="open writable"),
+        ZstarFileSystem(path, mode="w") as fs,
+    ):
         member = fs.open("partial", mode, compression=codec)
         member.write(b"x" if mode == "wb" else "x")
         del member
@@ -721,7 +745,10 @@ def test_synchronous_transactions_stage_every_write_and_recover(tmp_path):
         fs.pipe_file("existing", b"keep")
         with pytest.raises(io.UnsupportedOperation), fs.open("deferred", "wb", autocommit=False):
             pytest.fail("unscoped deferred writes must be rejected")
-        with pytest.raises(RuntimeError, match="roll back"), fs.transaction:
+        with (  # noqa: PT012 - roll back several writes
+            pytest.raises(RuntimeError, match="roll back"),
+            fs.transaction,
+        ):
             fs.mkdir("dir/nested")
             fs.pipe_file("dir/data", b"old")
             fs.put_file(local, "dir/sub/copy")
@@ -763,7 +790,7 @@ def test_commit_failure_cannot_publish_a_partial_batch(tmp_path):
     path.write_bytes(b"existing")
     options = zstar.WriterOptions(limits=zstar.Limits(max_entries=1))
     with ZstarFileSystem(path, mode="w", options=options) as fs:
-        with pytest.raises(zstar.ZstarError) as exc, fs.transaction:
+        with pytest.raises(zstar.ZstarError) as exc, fs.transaction:  # noqa: PT012 - fail on commit
             fs.pipe_file("first", b"first")
             fs.pipe_file("second", b"second")
         assert exc.value.kind == zstar.ErrorKind.RESOURCE_LIMIT
@@ -776,7 +803,7 @@ def test_commit_failure_cannot_publish_a_partial_batch(tmp_path):
 async def test_async_transaction_member_rollback_and_manual_discard(tmp_path):
     target = tmp_path / "archive"
     async with ZstarFileSystem(target, mode="w", asynchronous=True) as fs:
-        with pytest.raises(RuntimeError, match="rolled back"):
+        with pytest.raises(RuntimeError, match="rolled back"):  # noqa: PT012 - abort after a write
             async with fs.transaction, fs.open_async("gone", "wb") as f:
                 await f.write(b"aborted")
                 raise RuntimeError("rolled back")
@@ -809,7 +836,7 @@ async def test_transaction_rollback_racing_member_close(tmp_path, monkeypatch):
             await original(*args)
 
         monkeypatch.setattr(fs, "_submit_member", pause)
-        with pytest.raises(RuntimeError, match="rollback"):
+        with pytest.raises(RuntimeError, match="rollback"):  # noqa: PT012 - abort while closing
             async with fs.transaction:
                 member = await fs.open_async("pending", "wb")
                 closing = asyncio.create_task(member.close())

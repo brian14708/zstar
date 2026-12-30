@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import os
 import stat
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO
@@ -16,7 +16,15 @@ from .types import Entry, MemberPath, _member_path
 from .types import Path as LocalPath
 
 if TYPE_CHECKING:
+    from typing import TypedDict
+
     from ._io import AsyncOutput, Output
+
+    class _FileMetadata(TypedDict, closed=True):
+        mode: int
+        uid: int
+        gid: int
+        mtime_ns: int
 
 
 class OutputFiles:
@@ -36,7 +44,7 @@ class OutputFiles:
         # Wrapped files can expose a descriptor without inheriting from IOBase.
         # Calling fileno on an unnamed spool would force it onto disk.
         if getattr(output.stream, "name", None) is not None:
-            fileno = getattr(output.stream, "fileno", None)
+            fileno: Callable[[], int] | None = getattr(output.stream, "fileno", None)
             if callable(fileno):
                 with suppress(io.UnsupportedOperation):
                     self._files.append(os.fstat(fileno()))
@@ -85,7 +93,7 @@ def local_entries(
         info = local.lstat()
         if outputs.excludes(local, explicit=local == root, info=info):
             continue
-        metadata = {
+        metadata: _FileMetadata = {
             "mode": stat.S_IMODE(info.st_mode),
             "uid": info.st_uid,
             "gid": info.st_gid,

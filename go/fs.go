@@ -25,14 +25,14 @@ func (w *Writer) AddFS(fsys fs.FS) error {
 
 	// Move the stream state out of reach of callbacks into w, including
 	// those made while walking directories or closing source files.
-	dst := *w
-	*w = Writer{failure: errIncomplete}
+	dst := Writer{writerState: w.writerState}
+	w.writerState = writerState{failure: errIncomplete}
 	start := len(dst.entries)
 	err := dst.addFS(fsys)
 	if err != nil && (dst.failure != nil || len(dst.entries) != start) {
 		w.failure = err
 	} else {
-		*w = dst
+		w.writerState = dst.writerState
 	}
 	return err
 }

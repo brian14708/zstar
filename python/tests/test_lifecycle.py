@@ -46,9 +46,9 @@ async def test_local_replacement_respects_directory_traversal(tmp_path):
         parents = (tmp_path / "missing", existing)
         spellings.extend(str(parent / ".." / existing.name) for parent in parents)
     for spelling in spellings:
-        with pytest.raises(OSError), zstar.open(spelling, "w"):
+        with pytest.raises(OSError, match=r"existing|missing"), zstar.open(spelling, "w"):
             pass
-        with pytest.raises(OSError):
+        with pytest.raises(OSError, match=r"existing|missing"):
             async with zstar.aopen(spelling, "w"):
                 pass
         assert existing.read_bytes() == b"previous"
@@ -136,20 +136,20 @@ def test_local_finalize_preflight_and_publication(tmp_path: Path):
         writer.add(Entry.directory("late", mode=0o700))
         with pytest.raises(FileExistsError):
             writer.add("late/file", b"bad")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="sparse data range"):
             writer.add(Entry("s", 3), bytes(5), ranges=[(0, 5)])
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="body length"):
             writer.add(Entry("a", 8), b"short")
         with pytest.raises(NotADirectoryError):
             writer.add("late/file/missing", b"bad")
         for invalid in ("x//file", "x/..", "./x", "/x", "x/", "x\0"):
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="invalid member path"):
                 writer.add(invalid, b"bad")
         assert not writer.poisoned
         writer.add("late/ok", b"ok")
         writer.finish()
         writer.finish()
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="already finalized"):
             writer.add("after", b"")
         assert writer.finished and not writer.closed
         assert path.read_bytes() == b"previous"
@@ -168,7 +168,10 @@ def test_local_finalize_preflight_and_publication(tmp_path: Path):
 def test_exceptional_context_preserves_previous(tmp_path, finish):
     path = tmp_path / "archive"
     path.write_bytes(b"previous")
-    with pytest.raises(RuntimeError, match="user"), zstar.open(path, "w") as writer:
+    with (  # noqa: PT012 - abort before or after finish
+        pytest.raises(RuntimeError, match="user"),
+        zstar.open(path, "w") as writer,
+    ):
         writer.add("a", b"test")
         if finish:
             writer.finish()
@@ -234,7 +237,7 @@ def test_borrowed_output_is_incremental_and_handles_short_writes():
         def write(self, data):
             return 0
 
-    with pytest.raises(OSError), zstar.open(Stalled(), "w") as writer:
+    with pytest.raises(OSError, match="write"), zstar.open(Stalled(), "w") as writer:
         writer.add("data", b"small")
 
 
@@ -447,10 +450,10 @@ async def test_async_preflight_and_repeated_publication_failure(tmp_path, monkey
     path = tmp_path / "archive"
     path.write_bytes(b"previous")
     writer = await zstar.aopen(path, "w")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid member path"):
         await writer.add("a//b", b"")
     await writer.add(Entry("a/b", 1), b"x")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="missing directory"):
         await writer.finish()
     await writer.add(Entry.directory("a"))
     await writer.finish()

@@ -380,7 +380,7 @@ class ZstarFileSystem(AsyncSession, AsyncFileSystem, metaclass=_SessionMeta):
     def readlink(self, path: MemberPath) -> str:
         """Return a stored target without resolving it."""
         info = self.info(path)
-        if info["type"] != "link":
+        if info["type"] != "link" or "target" not in info:
             raise ValueError(f"{path!r} is not a symlink")
         return info["target"]
 
@@ -474,8 +474,9 @@ class ZstarFileSystem(AsyncSession, AsyncFileSystem, metaclass=_SessionMeta):
         path: _MemberPaths,
         recursive: bool = False,
         maxdepth: int | None = None,
-        *args: object,
-        **kwargs: object,
+        # Forward assume_literal only when newer versions of fsspec supply it.
+        *args: bool,
+        **kwargs: bool,
     ) -> list[str]:
         # fsspec treats every non-string as a collection of paths.
         if isinstance(path, os.PathLike):
@@ -494,8 +495,10 @@ class ZstarFileSystem(AsyncSession, AsyncFileSystem, metaclass=_SessionMeta):
             member.seek(first)
             return await member.read(max(0, stop - first))
 
+    # Type checkers infer None for file contents from fsspec's untyped _cat_file.
     @override
-    async def _cat(  # pyrefly: ignore [bad-override]
+    # pyrefly: ignore [bad-override]
+    async def _cat(  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
         path: _MemberPaths,
         recursive: bool = False,
@@ -511,7 +514,7 @@ class ZstarFileSystem(AsyncSession, AsyncFileSystem, metaclass=_SessionMeta):
             return cast(
                 bytes | dict[str, bytes | BaseException],
                 await super()._cat(
-                    path, on_error=on_error, batch_size=batch_size, start=start, end=end, **kwargs
+                    path, recursive, on_error, batch_size, start=start, end=end, **kwargs
                 ),
             )
         # The expanded tree includes directory and symlink metadata. Read
@@ -551,12 +554,13 @@ class ZstarFileSystem(AsyncSession, AsyncFileSystem, metaclass=_SessionMeta):
     ) -> None:
         """Download files in bounded batches, draining all workers on cancellation."""
         rpath = _member_paths(rpath)
-        paired = isinstance(rpath, list) and isinstance(lpath, list)
-        if recursive and not paired:
+        paths = rpath if isinstance(rpath, list) and isinstance(lpath, list) else None
+        if recursive and paths is None:
             kinds = await self._tree(rpath, maxdepth)
             paths = list(kinds)
         else:
-            paths = rpath if paired else await self._expand_path(rpath, maxdepth=maxdepth)
+            if paths is None:
+                paths = await self._expand_path(rpath, maxdepth=maxdepth)
             kinds = {name: (await self._info(name))["type"] for name in paths}
         if not recursive:
             if isinstance(rpath, str):
@@ -902,7 +906,8 @@ class ZstarFileSystem(AsyncSession, AsyncFileSystem, metaclass=_SessionMeta):
         await self._abort()
 
     @override
-    def _open(  # type: ignore[override]
+    # pyrefly: ignore [bad-override]
+    def _open(  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
         path: str,
         mode: str = "rb",
@@ -1101,65 +1106,85 @@ class ZstarFileSystem(AsyncSession, AsyncFileSystem, metaclass=_SessionMeta):
         ) -> None: ...
         @override
         def makedirs(self, path: MemberPath, exist_ok: bool = False) -> None: ...
-        @overload
-        def open(
-            self,
-            path: MemberPath,
-            mode: Literal["rb", "wb", "xb"] = "rb",
-            *,
-            compression: None = None,
-            **kwargs: object,
-        ) -> SyncFile: ...
-        @overload
-        def open(
-            self, path: MemberPath, mode: Literal["r", "w", "x", "rt", "wt", "xt"], **kwargs: object
-        ) -> io.TextIOBase: ...
-        @overload
-        def open(
-            self, path: MemberPath, mode: str = "rb", *args: object, **kwargs: object
-        ) -> io.IOBase: ...
-        @override
-        def open(  # pyright: ignore[reportIncompatibleMethodOverride]
-            self, path: MemberPath, mode: str = "rb", *args: object, **kwargs: object
-        ) -> io.IOBase: ...
-    else:
 
-        def open(
-            self, path, mode="rb", block_size=None, cache_options=None, compression=None, **kwargs
-        ):
-            """Open a member, preserving exceptional exits through writable wrappers."""
-            if mode not in ("w", "x", "wt", "xt", "wb", "xb"):
-                return super().open(path, mode, block_size, cache_options, compression, **kwargs)
-            if kwargs.get("autocommit") is False and not self._intrans:
-                raise io.UnsupportedOperation("use fs.transaction for deferred writes")
-            name = self._file_path(path)
-            codec = get_compression(name, compression)
-            raw = self._open(name, mode[0] + "b")
-            if "b" in mode and not codec:
-                return raw
-            raw._wrapped = True
-            buffer = raw
+    @overload
+    def open(
+        self,
+        path: MemberPath,
+        mode: Literal["rb", "wb", "xb"] = "rb",
+        block_size: int | None = None,
+        cache_options: Mapping[str, object] | None = None,
+        compression: None = None,
+        **kwargs: object,
+    ) -> SyncFile: ...
+
+    @overload
+    def open(
+        self,
+        path: MemberPath,
+        mode: Literal["r", "w", "x", "rt", "wt", "xt"],
+        block_size: int | None = None,
+        cache_options: Mapping[str, object] | None = None,
+        compression: str | None = None,
+        **kwargs: object,
+    ) -> io.TextIOBase: ...
+
+    @overload
+    def open(
+        self,
+        path: MemberPath,
+        mode: str = "rb",
+        block_size: int | None = None,
+        cache_options: Mapping[str, object] | None = None,
+        compression: str | None = None,
+        **kwargs: object,
+    ) -> io.IOBase: ...
+
+    @override
+    def open(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self,
+        path: MemberPath,
+        mode: str = "rb",
+        block_size: int | None = None,
+        cache_options: Mapping[str, object] | None = None,
+        compression: str | None = None,
+        **kwargs: object,
+    ) -> io.IOBase:
+        """Open a member, preserving exceptional exits through writable wrappers."""
+        if mode not in ("w", "x", "wt", "xt", "wb", "xb"):
+            return super().open(path, mode, block_size, cache_options, compression, **kwargs)
+        if kwargs.get("autocommit") is False and not self._intrans:
+            raise io.UnsupportedOperation("use fs.transaction for deferred writes")
+        name = self._file_path(path)
+        codec = get_compression(name, compression)
+        raw = self._open(name, mode[0] + "b")
+        if "b" in mode and not codec:
+            return raw
+        raw._wrapped = True
+        buffer = raw
+        try:
+            if codec:
+                buffer = compr[codec](raw, mode="w")
+            if "b" in mode:
+                wrapper = CompressedWriter(buffer)
+            else:
+                wrapper = TextWriter(
+                    buffer,
+                    encoding=cast(str | None, kwargs.get("encoding")),
+                    errors=cast(str | None, kwargs.get("errors")),
+                    newline=cast(str | None, kwargs.get("newline")),
+                )
+            wrapper.member = raw
+            return wrapper
+        except BaseException as exc:
             try:
-                if codec:
-                    buffer = compr[codec](raw, mode="w")
-                if "b" in mode:
-                    wrapper = CompressedWriter(buffer)
-                else:
-                    options = {
-                        k: kwargs[k] for k in ("encoding", "errors", "newline") if k in kwargs
-                    }
-                    wrapper = TextWriter(buffer, **options)
-                wrapper.member = raw
-                return wrapper
-            except BaseException as exc:
-                try:
-                    if buffer is not raw:
-                        with cleanup(exc):
-                            buffer.close()
-                finally:
-                    raw._wrapped = False
-                    raw.__exit__(type(exc), exc, exc.__traceback__)
-                raise
+                if buffer is not raw:
+                    with cleanup(exc):
+                        buffer.close()
+            finally:
+                raw._wrapped = False
+                raw.__exit__(type(exc), exc, exc.__traceback__)
+            raise
 
 
 def _install_sync_methods() -> None:

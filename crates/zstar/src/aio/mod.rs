@@ -20,7 +20,7 @@
 //! # }).unwrap();
 //! ```
 
-use std::{future::Future, ops::Range};
+use std::ops::Range;
 
 use bytes::Bytes;
 
@@ -84,6 +84,10 @@ where
 
 /// The default resolver rejects reads that need external data.
 #[derive(Clone, Copy, Debug, Default)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "stateless resolver with a public unit constructor"
+)]
 pub struct NoExternalResolver;
 
 impl ExternalResolver for NoExternalResolver {

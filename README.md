@@ -25,9 +25,10 @@ Use `just --list` to see all commands, including per-SDK checks.
 ```sh
 just                # Run lint and check
 just fmt            # Format Rust, Go, Python, Nix and the justfile
-just lint           # Check formatting, workflows, lints and types
+just lint           # Check tools, workflows, SDKs and documentation
 just check          # Test the workspace and the installed wheel
 just lint-rust      # Check Rust formatting, Clippy and rustdoc
+just lint-docs      # Check documentation dependencies and types
 just test-go        # Run Go tests with the race detector
 just test-wheel     # Test the installed Python SDK
 just bench          # Benchmark all SDKs

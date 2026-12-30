@@ -1,10 +1,6 @@
 //! The encoder stays in Appending or Finalizing until I/O succeeds.
 
-use std::{
-    future::{Future, ready},
-    io,
-    ops::Range,
-};
+use std::{future::ready, io, ops::Range};
 
 use super::{
     Encoder, PlannedPointer, SparseLayout, SparseSegment, State, cbor_argument_size, needs_escape,
@@ -331,7 +327,7 @@ impl Append<'_> {
 #[cfg(test)]
 mod tests {
     use std::{
-        future::{Future, pending, ready},
+        future::{pending, ready},
         io,
         pin::pin,
         task::{Context, Waker},

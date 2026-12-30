@@ -20,19 +20,22 @@ fmt:
     golangci-lint fmt
     ruff format .
 
-# Check the development tools and all SDKs.
-lint: lint-tools lint-rust lint-go lint-python
+# Check the development tools, SDKs and documentation.
+lint: lint-tools lint-rust lint-go lint-python lint-docs
 
 # Check build configuration and GitHub Actions workflows.
 lint-tools:
     just --fmt --check
     nixfmt --check flake.nix
+    deadnix --fail flake.nix
+    statix check flake.nix
     actionlint .github/workflows/*.yml
 
-# Check Rust formatting, lints and documentation.
+# Check Rust formatting, Clippy with and without optional features, and rustdoc.
 lint-rust:
     cargo fmt --all -- --check
     cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+    cargo clippy --locked -p zstar --all-targets --no-default-features -- -D warnings
     cargo doc --locked --workspace --no-deps --all-features
 
 # Check the Go module, formatting and lints.
@@ -50,7 +53,14 @@ lint-python: (install-wheel "--group backends --group dev")
     ruff format --check .
     {{ pyrefly }} --search-path python/src python/src/zstar
     {{ pyrefly }} --python-platform win32 --search-path python/src python/src/zstar
-    {{ pyrefly }} python/tests/typing_sdk.py
+    {{ pyrefly }} python/tests/typing_sdk.py python/bench/archive.py
+    # Python 3.14 replaces the SDK's fallback protocols with io.Reader and io.Writer.
+    {{ pyrefly }} --python-version 3.14 --search-path python/src python/src/zstar
+    {{ pyrefly }} --python-version 3.14 python/tests/typing_sdk.py python/bench/archive.py
+
+# Check documentation dependencies and types without building the site.
+lint-docs: install-docs
+    pnpm --filter zstar-docs run check
 
 # Test the workspace and the installed wheel.
 check: test-rust test-go test-wheel
@@ -93,10 +103,13 @@ package-sdist source=".":
     {{ uv_build }} --directory {{ quote(source) }} --clear --sdist --package zstar-py --out-dir dist/python --python "{{ python }}"
 
 # Type-check and build the format specification and SDK guides.
-docs:
+docs: install-docs
+    pnpm --filter zstar-docs run build
+
+[private]
+install-docs:
     pnpm install --frozen-lockfile
     pnpm peers check
-    pnpm --filter zstar-docs run build
 
 # Keep tools installed by the other recipes when switching tasks.
 [private]

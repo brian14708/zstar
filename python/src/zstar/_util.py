@@ -57,7 +57,7 @@ def capture(errors: list[BaseException]) -> Generator[None, None, None]:
     """Defer an error until the remaining cleanup steps have run."""
     try:
         yield
-    except BaseException as exc:
+    except BaseException as exc:  # noqa: BLE001 - raise_errors re-raises after cleanup
         errors.append(exc)
 
 

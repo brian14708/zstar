@@ -245,7 +245,7 @@ async def test_materialize_archive_releases_sources_between_members():
     data = io.BytesIO()
     with zstar.open(data, "w") as writer:
         for name in ("a", "b"):
-            writer.add_extents(Entry(name), [Extent.external(name, 0, 1)] * 2)
+            writer.add_extents(Entry(name), [Extent.external(name, offset=0, length=1)] * 2)
 
     events = []
 
@@ -285,7 +285,11 @@ def test_external_source_reuse_and_ranges():
         return Ranges()
 
     data = io.BytesIO()
-    values = [Extent.external("a", 1, 3), Extent.zero(5), Extent.external("a", 4, 2)]
+    values = [
+        Extent.external("a", offset=1, length=3),
+        Extent.zero(5),
+        Extent.external("a", offset=4, length=2),
+    ]
     entry = Entry("pointer", 10, uid=23, mtime_ns=-5)
     with zstar.open(data, "w") as writer:
         writer.add_extents(entry, iter(values))
@@ -307,7 +311,9 @@ def test_external_source_reuse_and_ranges():
 def test_failed_opens_count_once_per_locator_and_scope():
     data = io.BytesIO()
     with zstar.open(data, "w") as writer:
-        writer.add_extents(Entry("pair"), [Extent.external(key, 0, 1) for key in ("a", "b")])
+        writer.add_extents(
+            Entry("pair"), [Extent.external(key, offset=0, length=1) for key in ("a", "b")]
+        )
 
     opened = []
 
@@ -342,7 +348,7 @@ def test_reference_copy_keeps_the_original_locator_across_reopens():
         return objects[locator]
 
     with zstar.open(original, "w") as writer:
-        writer.add_extents(Entry("item"), [Extent.external("record:7:v1", 1, 2)])
+        writer.add_extents(Entry("item"), [Extent.external("record:7:v1", offset=1, length=2)])
     with zstar.open(original) as reader, zstar.open(copied, "w") as writer:
         writer.reference_entry(reader, "item", lambda _: pytest.fail("no local frames"))
     objects["record:7:v2"] = b"xyz"
@@ -362,11 +368,13 @@ def test_mixed_local_external_zero_and_reference():
         writer.add("payload", b"axxb")
         (frame,) = writer.flush_entry("payload")
         local = replace(frame, offset=frame.offset + 1, length=2)
-        writer.add_extents(Entry("mixed"), [local, Extent.external("ext", 1, 2), Extent.zero(3)])
+        mixed = (local, Extent.external("ext", offset=1, length=2), Extent.zero(3))
+        writer.add_extents(Entry("mixed"), mixed)
     frames = {"ext": b"abc"}
     with zstar.open(data, resolver=frames.__getitem__) as reader:
         reader.verify()
         assert reader.get("payload").extents == (frame,)
+        assert reader.get("mixed").extents == mixed
         assert reader.read("mixed") == b"xxbc" + bytes(3)
         copied = io.BytesIO()
         with zstar.open(copied, "w") as writer:
@@ -380,8 +388,8 @@ def test_mixed_local_external_zero_and_reference():
     with zstar.open(copied, resolver=frames.__getitem__) as reader:
         assert reader.read("mixed") == b"xxbc" + bytes(3)
         assert reader.get("mixed").extents == (
-            Extent.external("local", local.offset, 2),
-            Extent.external("ext", 1, 2),
+            Extent.external("local", offset=local.offset, length=2),
+            Extent.external("ext", offset=1, length=2),
             Extent.zero(3),
         )
 
@@ -403,7 +411,8 @@ async def test_typed_attributes_and_packed_frame_receipts():
         await writer.add(Entry("file", 4, optional_attributes=attrs), b"abcd")
         (frame,) = await writer.flush_entry("file")
         await writer.add_extents(
-            Entry("ref", optional_attributes=attrs), [frame, Extent.external("key", 0, 1)]
+            Entry("ref", optional_attributes=attrs),
+            [frame, Extent.external("key", offset=0, length=1)],
         )
     async with zstar.aopen(buf, resolver=lambda _: b"e") as reader:
         await reader.verify()

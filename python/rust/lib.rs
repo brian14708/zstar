@@ -1,4 +1,14 @@
 //! Rust archive handles for the Python SDK.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::panic,
+        clippy::print_stderr,
+        clippy::print_stdout,
+        clippy::unreachable,
+        clippy::unwrap_used
+    )
+)]
 
 mod error;
 mod io;

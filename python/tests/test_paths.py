@@ -25,11 +25,13 @@ async def test_member_paths_use_archive_separators_and_preserve_strings():
     output = io.BytesIO()
     with zstar.open(output, "w") as writer:
         for invalid in (Path(), Path("../outside"), PureWindowsPath("C:file"), Path.cwd()):
-            with pytest.raises(ValueError):
+            with pytest.raises(
+                ValueError, match=r"invalid member path|archive paths must be relative"
+            ):
                 writer.add(invalid, b"")
         with pytest.raises(TypeError):
             writer.add(b"docs/file", b"")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="invalid member path"):
             writer.flush_entry(Path("../file"))
         with pytest.raises(FileNotFoundError):
             writer.flush_entry(name)
@@ -140,7 +142,7 @@ def test_add_path_preflight_and_partial_import_failure(tmp_path):
     with zstar.open(out, "w", options=options) as writer:
         with pytest.raises(FileNotFoundError):
             writer.add_path(root / "missing")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="invalid archive path"):
             writer.add_path(local, "../file")
         with pytest.raises(zstar.ZstarError) as problem:
             writer.add_path(local, "dir/file")

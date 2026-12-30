@@ -8,6 +8,10 @@ use crate::{Error, ErrorKind, Result, error::limit};
 /// Override individual fields with struct update syntax.
 /// `Limits { max_frame_bytes: 32 << 20, ..Limits::default() }`.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "support struct updates from Default"
+)]
 pub struct Limits {
     /// Maximum encoded bytes, decoded bytes, and Zstandard window bytes for each frame.
     /// For metadata, the encoded cap includes the wrapper header. Defaults to 64 MiB.

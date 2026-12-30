@@ -190,7 +190,9 @@ async def run(directory: Path, *, quick: bool, fsspec: bool) -> None:
 
     pointer = BytesIO()
     with zstar.open(pointer, "w") as writer:
-        writer.add_extents(zstar.Entry("ref"), [zstar.Extent.external("id", 0, len(data))])
+        writer.add_extents(
+            zstar.Entry("ref"), [zstar.Extent.external("id", offset=0, length=len(data))]
+        )
     source = Ranges(data)
     with (
         zstar.open(pointer.getvalue(), resolver=lambda _: source) as reader,

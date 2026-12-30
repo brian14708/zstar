@@ -29,11 +29,21 @@ zstd-safe = { version = "8.2", default-features = false }
 [workspace.lints.rust]
 elided_lifetimes_in_paths = "deny"
 explicit_outlives_requirements = "deny"
+let_underscore_drop = "deny"
+macro_use_extern_crate = "deny"
+meta_variable_misuse = "deny"
 missing_debug_implementations = "deny"
 missing_docs = "deny"
+redundant_imports = "deny"
+redundant_lifetimes = "deny"
+trivial_numeric_casts = "deny"
+unnameable_types = "deny"
 unreachable_pub = "deny"
 unsafe_code = "deny"
 unused_extern_crates = "deny"
+unused_import_braces = "deny"
+unused_lifetimes = "deny"
+unused_macro_rules = "deny"
 unused_must_use = "deny"
 unused_qualifications = "deny"
 warnings = "deny"
@@ -42,18 +52,26 @@ warnings = "deny"
 all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
+allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
+assertions_on_result_states = "deny"
 dbg_macro = "deny"
+exhaustive_enums = "deny"
+exhaustive_structs = "deny"
+exit = "deny"
+get_unwrap = "deny"
+large_stack_frames = "deny"
+let_underscore_must_use = "deny"
 mem_forget = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
 unimplemented = "deny"
+unused_result_ok = "deny"
+wildcard_dependencies = "deny"
 redundant_pub_crate = "allow"
 
 [workspace.lints.rustdoc]
-broken_intra_doc_links = "deny"
-private_intra_doc_links = "deny"
-invalid_codeblock_attributes = "deny"
-invalid_rust_codeblocks = "deny"
-bare_urls = "deny"
+all = "deny"
 
 [profile.release]
 opt-level = 3

@@ -179,9 +179,14 @@ class WriterOptions:
 
 @dataclass(frozen=True, slots=True)
 class Extent:
-    """A selection from a decoded frame, a decoded external source, or a hole."""
+    """A selection from a decoded frame, a decoded external source, or a hole.
+
+    Pass coordinates by keyword to distinguish encoded frame positions from
+    decoded byte ranges.
+    """
 
     source: ExtentSource
+    _: KW_ONLY
     offset: int
     length: int
     frame_offset: int | None = None
@@ -205,19 +210,21 @@ class Extent:
             raise ValueError("an external extent requires a nonempty locator")
 
     @classmethod
-    def local(cls, frame_offset: int, frame_size: int, offset: int, length: int) -> Self:
+    def local(cls, *, frame_offset: int, frame_size: int, offset: int, length: int) -> Self:
         """Select decoded bytes from a frame in this archive."""
-        return cls("local", offset, length, frame_offset, frame_size)
+        return cls(
+            "local", frame_offset=frame_offset, frame_size=frame_size, offset=offset, length=length
+        )
 
     @classmethod
-    def external(cls, locator: str, offset: int, length: int) -> Self:
+    def external(cls, locator: str, *, offset: int, length: int) -> Self:
         """Select decoded bytes from an immutable object. Changed content needs a new locator."""
-        return cls("external", offset, length, locator=locator)
+        return cls("external", locator=locator, offset=offset, length=length)
 
     @classmethod
     def zero(cls, length: int) -> Self:
         """Represent a sparse hole of the given length, filled with zeros."""
-        return cls("zero", 0, length)
+        return cls("zero", offset=0, length=length)
 
 
 def _freeze(value: ExtensionValue, depth: int) -> ExtensionValue:
@@ -429,9 +436,13 @@ if sys.version_info >= (3, 14):
 else:
 
     class Readable(Protocol):
+        """Binary stream that supplies bytes on demand."""
+
         def read(self, size: int = -1, /) -> bytes: ...
 
     class Writable(Protocol):
+        """Binary stream that reports how many bytes it accepted."""
+
         def write(self, data: bytes, /) -> int: ...
 
 

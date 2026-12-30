@@ -78,7 +78,7 @@ def resolve(locator: str) -> bytes:
 
 data = io.BytesIO()
 with zstar.open(data, "w") as writer:
-    writer.add_extents(Entry("label"), [Extent.external("record:7:v1", 5, 4)])
+    writer.add_extents(Entry("label"), [Extent.external("record:7:v1", offset=5, length=4)])
 
 with zstar.open(data, resolver=resolve) as archive:
     assert archive.read("label") == b"1234"

@@ -385,6 +385,7 @@ class _Output:
             raise TypeError("use zstar.aopen on the asyncio.StreamWriter's event loop")
         if blocking:
             require_sync(target.write, getattr(target, "flush", None))
+        self.stream = target
         if isinstance(target, _Destination):
             if blocking:
                 require_sync(target.publish, target.abort, target.close)
@@ -395,7 +396,6 @@ class _Output:
             self._reset = target
             if blocking:
                 require_sync(target.seek, target.truncate, getattr(target, "seekable", None))
-        self.stream = target
 
     def _write_sync(self, data: bytes) -> int:
         if self._reset is not None:

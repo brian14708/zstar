@@ -2,5 +2,19 @@ target-version = "py311"
 line-length = 100
 
 [lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PERF", "RET", "PLW"]
-extend-select = ["ANN401", "ASYNC", "A", "C4", "FLY", "ISC", "PIE"]
+select = [
+    "E", "W", "F", "I", "UP", "RUF",
+    "A", "ANN", "ASYNC", "B", "BLE", "C4", "DTZ", "EXE", "FA", "FLY", "FURB",
+    "G", "ISC", "LOG", "PERF", "PGH", "PIE", "PLE", "PLW", "PT", "PYI",
+    "RET", "RSE", "SIM", "T10", "T20", "YTT",
+    "D100", "D101", "D103", "D104",
+]
+
+[lint.flake8-annotations]
+mypy-init-return = true
+
+[lint.per-file-ignores]
+"python/tests/**" = ["D1"]
+# Allow inferred fixtures and compound assertions, but still reject explicit Any.
+"python/tests/test_*.py" = ["ANN0", "ANN2", "PT018"]
+"python/bench/**" = ["D1", "PT018", "T201"]

@@ -88,25 +88,23 @@ fn input_attributes(v: &Bound<'_, PyAny>) -> PyResult<ExtensionFields> {
 }
 
 pub(crate) fn write_entry(v: &Bound<'_, PyAny>) -> PyResult<WriteEntry> {
-    let kind = match (
+    let path = v.getattr("path")?.extract::<String>()?;
+    let entry = match (
         v.getattr("kind")?.extract::<String>()?.as_str(),
-        v.getattr("target")?.extract()?,
+        v.getattr("target")?.extract::<Option<String>>()?,
+        v.getattr("size")?.extract()?,
     ) {
-        ("file", None) => EntryKind::File,
-        ("directory", None) => EntryKind::Directory,
-        ("symlink", Some(target)) => EntryKind::Symlink { target },
-        _ => return Err(PyValueError::new_err("invalid entry kind or target")),
+        ("file", None, size) => WriteEntry::file(path, size),
+        ("directory", None, 0) => WriteEntry::directory(path),
+        ("symlink", Some(target), 0) => WriteEntry::symlink(path, target),
+        _ => return Err(PyValueError::new_err("invalid entry kind, target or size")),
     };
-    Ok(WriteEntry {
-        path: v.getattr("path")?.extract()?,
-        kind,
-        mode: v.getattr("mode")?.extract()?,
-        uid: v.getattr("uid")?.extract()?,
-        gid: v.getattr("gid")?.extract()?,
-        mtime_ns: v.getattr("mtime_ns")?.extract()?,
-        size: v.getattr("size")?.extract()?,
-        optional_attributes: input_attributes(v)?,
-    })
+    Ok(entry
+        .with_mode(v.getattr("mode")?.extract()?)
+        .with_uid(v.getattr("uid")?.extract()?)
+        .with_gid(v.getattr("gid")?.extract()?)
+        .with_mtime_ns(v.getattr("mtime_ns")?.extract()?)
+        .with_attributes(input_attributes(v)?))
 }
 
 fn input_extent(v: &Bound<'_, PyAny>) -> PyResult<Extent> {
@@ -131,16 +129,6 @@ fn input_extent(v: &Bound<'_, PyAny>) -> PyResult<Extent> {
 
 pub(crate) fn input_extents(extents: &Bound<'_, PyTuple>) -> PyResult<Vec<Extent>> {
     extents.iter().map(|e| input_extent(&e)).collect()
-}
-
-const fn kind(entry: &Entry) -> &'static str {
-    if entry.kind.is_file() {
-        "file"
-    } else if entry.kind.is_dir() {
-        "directory"
-    } else {
-        "symlink"
-    }
 }
 
 fn attributes<'py>(
@@ -169,27 +157,43 @@ fn extension<'py>(py: Python<'py>, value: &ExtensionValue) -> PyResult<Bound<'py
                 .collect::<PyResult<Vec<_>>>()?;
             Ok(PyTuple::new(py, values)?.into_any())
         }
+        _ => Err(PyValueError::new_err("unsupported extension value")),
     }
 }
 
 pub(crate) fn extent<'py>(py: Python<'py>, e: &Extent) -> PyResult<Bound<'py, PyAny>> {
     static EXTENT: PyOnceLock<Py<PyType>> = PyOnceLock::new();
     let class = EXTENT.import(py, "zstar.types", "Extent")?;
-    match &e.source {
+    let kwargs = PyDict::new(py);
+    kwargs.set_item("offset", e.offset)?;
+    kwargs.set_item("length", e.length)?;
+    let source = match &e.source {
         ExtentSource::Local {
             frame_offset,
             frame_size,
-        } => class.call_method1("local", (frame_offset, frame_size, e.offset, e.length)),
-        ExtentSource::External { locator } => {
-            class.call_method1("external", (locator, e.offset, e.length))
+        } => {
+            kwargs.set_item("frame_offset", frame_offset)?;
+            kwargs.set_item("frame_size", frame_size)?;
+            "local"
         }
-        ExtentSource::Zero => class.call_method1("zero", (e.length,)),
-        _ => Err(PyValueError::new_err("unknown extent source")),
-    }
+        ExtentSource::External { locator } => {
+            kwargs.set_item("locator", locator)?;
+            "external"
+        }
+        ExtentSource::Zero => "zero",
+        _ => return Err(PyValueError::new_err("unknown extent source")),
+    };
+    class.call((source,), Some(&kwargs))
 }
 
 pub(crate) fn entry(py: Python<'_>, e: &Entry) -> PyResult<Py<PyAny>> {
     static ENTRY: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+    let (kind, target) = match &e.kind {
+        EntryKind::File => ("file", None),
+        EntryKind::Directory => ("directory", None),
+        EntryKind::Symlink { target } => ("symlink", Some(target.as_str())),
+        _ => return Err(PyValueError::new_err("unknown entry kind")),
+    };
     let extents = e
         .extents
         .iter()
@@ -201,13 +205,13 @@ pub(crate) fn entry(py: Python<'_>, e: &Entry) -> PyResult<Py<PyAny>> {
             "_from_archive",
             (
                 &e.path,
-                kind(e),
+                kind,
                 e.mode,
                 e.uid,
                 e.gid,
                 e.mtime_ns,
                 e.size,
-                e.kind.symlink_target(),
+                target,
                 PyTuple::new(py, extents)?,
                 attributes(py, e.optional_attributes.values())?,
             ),

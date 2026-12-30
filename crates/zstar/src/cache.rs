@@ -12,6 +12,10 @@ const PAGE_OVERHEAD: u64 = 2048;
 /// Override individual fields with struct update syntax:
 /// `ReaderOptions { metadata_cache_bytes: 8 << 20, ..ReaderOptions::default() }`.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "support struct updates from Default"
+)]
 pub struct ReaderOptions {
     /// Limits on individual reads and archive structures.
     pub limits: Limits,

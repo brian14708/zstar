@@ -99,10 +99,11 @@ async def test_raw_streams_signal_would_block_instead_of_eof_or_success():
             return None
 
     with WouldBlock() as stream:
+        writer = zstar.open(stream, "w")
         with pytest.raises(BlockingIOError):
-            zstar.open(stream, "w").close()
+            writer.close()
+        writer = await zstar.aopen(stream, "w")
         with pytest.raises(BlockingIOError):
-            writer = await zstar.aopen(stream, "w")
             await writer.close()
         with pytest.raises(BlockingIOError), zstar.open(io.BytesIO(), "w") as writer:
             writer.add(Entry("body", 1), stream)
@@ -389,7 +390,7 @@ async def test_per_source_limits_cap_prefetch_and_reject_required_ranges_before_
         pytest.fail("a 44-byte footer exceeds this source's limit")
     assert error.value.kind == zstar.ErrorKind.RESOURCE_LIMIT and not requests
     capped.max_range_bytes = -1
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="max_range_bytes"):
         zstar.open(capped)
 
     async def read(offset, length):
@@ -558,7 +559,9 @@ async def test_archive_resolvers_and_borrowed_member_sources(pointer):
 async def test_nested_archive_resolvers_release_ranges_and_owned_members(pointer):
     data = io.BytesIO()
     with zstar.open(data, "w") as writer:
-        writer.add_extents(Entry("pair"), [zstar.Extent.external("ref", i, 1) for i in (2, 0)])
+        writer.add_extents(
+            Entry("pair"), [zstar.Extent.external("ref", offset=i, length=1) for i in (2, 0)]
+        )
 
     opened = []
 
@@ -604,9 +607,13 @@ async def test_borrowed_member_source_preserves_line_buffer_and_position():
     payload = b"first\nsecond\n" + suffix
     objects, refs = io.BytesIO(), io.BytesIO()
     with zstar.open(objects, "w") as writer:
-        writer.add_extents(Entry("blob"), [zstar.Extent.external("raw", 0, len(payload))])
+        writer.add_extents(
+            Entry("blob"), [zstar.Extent.external("raw", offset=0, length=len(payload))]
+        )
     with zstar.open(refs, "w") as writer:
-        writer.add_extents(Entry("ref"), [zstar.Extent.external("blob", 1, len(payload) - 1)])
+        writer.add_extents(
+            Entry("ref"), [zstar.Extent.external("blob", offset=1, length=len(payload) - 1)]
+        )
 
     requests = []
 
@@ -769,7 +776,7 @@ def test_sync_validation_and_callback_reentry():
         zstar.open(SimpleNamespace(size=1, read_range=None))
     with pytest.raises(TypeError, match="size"):
         zstar.open(SimpleNamespace(read_range=lambda i, n: b""))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="source size"):
         zstar.open(SimpleNamespace(size=-1, read_range=lambda i, n: b""))
 
     def nested():

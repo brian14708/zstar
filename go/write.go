@@ -267,7 +267,7 @@ func (w *Writer) writeMember(m pendingMember, layout *sparseLayout, read readBod
 		w.entries = append(w.entries, p.m)
 		w.names[p.m.Name] = p.m
 		if err := w.emit(p, read); err != nil {
-			*w = Writer{failure: named("write", p.m.Name, err)}
+			w.writerState = writerState{failure: named("write", p.m.Name, err)}
 			return w.failure
 		}
 	}

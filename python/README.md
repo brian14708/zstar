@@ -189,12 +189,18 @@ with zstar.open(output) as archive:
 ### External references
 
 `add_extents(entry, extents)` joins the extents in order. Include at least
-one `Extent.external(locator, offset, length)`. You can mix in holes and
-ranges from local payload frames already written to the archive. Leave
-`entry.size` at zero to infer it or set it to the sum of the extent lengths.
+one external extent. You can mix in holes and ranges from local payload
+frames already written to the archive. Leave `entry.size` at zero to infer
+it or set it to the sum of the extent lengths.
 
-Offsets count **decoded bytes**. Pass a function that takes a locator
-and returns the complete object. Here the resolver returns an open
+Pass `offset` and `length` by keyword to `Extent`, `Extent.external` and
+`Extent.local`. They count **decoded bytes**. For a local extent, also
+name `frame_offset` and `frame_size`, which locate the encoded frame.
+The locator in `Extent.external` and the length in `Extent.zero(length)`
+can be positional.
+
+Pass a resolver function that takes a locator and returns the complete
+object. Here the resolver returns an open
 [binary file](#binary-streams). Zstar restores its cursor and leaves
 it open for you to close.
 
@@ -215,7 +221,7 @@ def resolve(locator: str) -> io.BytesIO:
 
 data = io.BytesIO()
 with zstar.open(data, "w") as writer:
-    writer.add_extents(Entry("label"), [Extent.external("record:7:v1", 5, 4)])
+    writer.add_extents(Entry("label"), [Extent.external("record:7:v1", offset=5, length=4)])
 
 with record, zstar.open(data, resolver=resolve) as archive:
     assert archive.read("label") == b"1234"

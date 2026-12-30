@@ -150,10 +150,12 @@ Because `Header` contains a map, compare the fields you need individually.
 
 ## Write and publish an archive
 
-`NewWriter` borrows an `io.Writer`. Serialize calls and write each path once.
-The tar stream follows write order. The writer buffers pending data and
-retains metadata to build the sorted index. You can reuse input slices
-after each call.
+`NewWriter` borrows an `io.Writer`. Keep the `*zstar.Writer` it returns.
+`go vet` flags copies of the writer value.
+
+Serialize calls and write each path once. The tar stream follows write
+order. The writer buffers pending data and retains metadata to build the
+sorted index. You can reuse input slices after each call.
 
 | Method | Input |
 | --- | --- |

@@ -94,11 +94,14 @@ fn a_detected_change_invalidates_cached_results_across_handles() -> zstar::Resul
         .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Transport);
     assert!(source.check_valid().is_err());
-    assert!(clone.get("warm").is_err());
+    assert_eq!(clone.get("warm").unwrap_err().kind(), ErrorKind::Transport);
     assert!(cursor.read_exact_at(&mut [0], 0).is_err());
     assert!(cursor.read_exact_at(&mut [], 0).is_err());
     assert!(cursor.read_exact(&mut [0]).is_err());
-    assert!(scan.next().unwrap().is_err());
+    assert_eq!(
+        scan.next().unwrap().unwrap_err().kind(),
+        ErrorKind::Transport
+    );
     assert!(scan.next().is_none());
     assert!(dest.copy_archive_extensions(&archive).is_err());
     assert!(dest.reference_entry(&warm, |_| unreachable!()).is_err());
