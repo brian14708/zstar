@@ -208,7 +208,6 @@ impl Encoder {
             pages.push(PageDescriptor {
                 end,
                 last_path: path.clone(),
-                offset: 0,
                 encoded: 0,
                 decoded: header_size + cbor_argument_size((end - start) as u64) + entries_size,
                 attributes: page
@@ -233,19 +232,16 @@ impl Encoder {
             fields: self.directory_map(),
         })?;
         check(lower, limit, "writer directory exceeds metadata budget")?;
-        // Each page's offset and encoded size can each add up to eight
-        // bytes to their minimum CBOR width. Only trial-compress when the
+        // Each page's encoded length can grow from one to nine
+        // CBOR bytes. Only trial-compress when the
         // bound is inconclusive. This keeps normal finalization single-pass.
-        let upper = add(lower, 16 * pages.len() as u64)?;
+        let upper = add(lower, 8 * pages.len() as u64)?;
         let trial = upper > limit || !fits(upper);
         let mut start = 0;
-        let mut position = 0;
         for page in &mut *pages {
             if trial || !fits(page.decoded) {
                 let bytes = self.page_frame(start..page.end, page.decoded)?;
-                page.offset = position;
                 page.encoded = bytes.len() as u64;
-                position = add(position, page.encoded)?;
             }
             start = page.end;
         }
@@ -322,7 +318,6 @@ impl Encoder {
         let mut start = 0;
         for page in &mut pages {
             let bytes = self.page_frame(start..page.end, page.decoded)?;
-            page.offset = self.position - metadata_start;
             page.encoded = bytes.len() as u64;
             self.position = add(self.position, page.encoded)?;
             decoded_metadata = add(decoded_metadata, page.decoded)?;
@@ -433,7 +428,6 @@ impl<'a, I: Clone + ExactSizeIterator<Item = &'a Entry>> Encode<()> for Page<'_,
 struct PageDescriptor {
     end: usize, // exclusive index in the sorted entry table, not encoded
     last_path: String,
-    offset: u64,
     encoded: u64,
     decoded: u64,
     attributes: ExtensionFields,
@@ -451,15 +445,14 @@ impl Encode<()> for Directory<'_> {
         (): &mut (),
     ) -> std::result::Result<(), EncodeError<W::Error>> {
         encoder
-            .map(2 + self.fields.len() as u64)?
+            .map(1 + self.fields.len() as u64)?
             .str("pages")?
             .array(self.pages.len() as u64)?;
         for page in self.pages {
             let has_attributes = !page.attributes.is_empty();
             encoder
-                .array(if has_attributes { 5 } else { 4 })?
+                .array(if has_attributes { 4 } else { 3 })?
                 .str(&page.last_path)?
-                .u64(page.offset)?
                 .u64(page.encoded)?
                 .u64(page.decoded)?;
             if has_attributes {
@@ -467,7 +460,6 @@ impl Encode<()> for Directory<'_> {
                 page.attributes.encode_fields(encoder)?;
             }
         }
-        encoder.str("version")?.u8(1)?;
         for (key, value) in &self.fields {
             encoder.str(key)?.encode(*value)?;
         }

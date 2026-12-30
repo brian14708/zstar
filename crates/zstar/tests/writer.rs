@@ -112,7 +112,7 @@ fn archive_with_optional_metadata(has_entry: bool, directory_field: Option<bool>
     archive_with_metadata(names, has_entry.then_some(ENTRY_PAGE), directory_field)
 }
 
-type EntryPageReference<Path, Key> = (Path, u64, u64, u64, BTreeMap<Key, bool>);
+type EntryPageReference<Path, Key> = (Path, u64, u64, BTreeMap<Key, bool>);
 
 fn archive_with_metadata(
     names: &[&str],
@@ -121,7 +121,6 @@ fn archive_with_metadata(
 ) -> Bytes {
     #[derive(serde::Serialize)]
     struct Directory<'a> {
-        version: u8,
         pages: Vec<EntryPageReference<&'a str, &'static str>>,
         #[serde(rename = "x-archive", skip_serializing_if = "Option::is_none")]
         field: Option<bool>,
@@ -135,12 +134,10 @@ fn archive_with_metadata(
     let archive = writer.into_inner();
     replace_metadata(&archive, page, |encoded| {
         let directory = Directory {
-            version: 1,
             pages: page
                 .map(|page| {
                     (
                         *names.last().unwrap(),
-                        0,
                         encoded,
                         page.len() as u64,
                         BTreeMap::from([("x-attributes", true)]),
@@ -230,18 +227,18 @@ fn copying_splits_pages_and_preserves_fields_and_attributes() {
     let directory: Directory = ciborium::from_reader(directory.as_slice()).unwrap();
     assert!(directory.field);
     assert_eq!(directory.pages.len(), names.len());
-    for ((path, offset, _, decoded, attributes), name) in directory.pages.into_iter().zip(names) {
+    let mut position = metadata_start(&bytes);
+    for ((path, encoded, decoded, attributes), name) in directory.pages.into_iter().zip(names) {
         assert_eq!(path, name);
         assert!(decoded <= opts.page_size as u64);
         assert_eq!(attributes, BTreeMap::from([("x-attributes".into(), true)]));
-        let raw = decode_metadata_wrapper(
-            &bytes,
-            metadata_start(&bytes) + usize::try_from(offset).unwrap(),
-        );
+        let raw = decode_metadata_wrapper(&bytes, position);
+        position += usize::try_from(encoded).unwrap();
         let page: BTreeMap<String, Value> = ciborium::from_reader(raw.as_slice()).unwrap();
         assert_eq!(page.get("x-page"), Some(&Value::Bool(true)));
     }
 
+    assert_eq!(position, directory_start(&bytes));
     let mut opts = opts;
     opts.limits.max_pages = 1;
     let mut writer = Writer::with_options(Vec::new(), opts).unwrap();
@@ -353,7 +350,6 @@ fn rejects_directories_with_removed_extension_pages() {
     let extension = [0xf5];
     let bytes = replace_metadata(&archive, Some(&extension), |encoded| {
         let directory = BTreeMap::from([
-            ("version", Value::Integer(1.into())),
             ("pages", Value::Array(vec![])),
             (
                 "extension-pages",
@@ -381,8 +377,7 @@ fn emitted_metadata_uses_the_current_wire_schema() {
     #[derive(serde::Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Directory {
-        version: u64,
-        pages: [(String, u64, u64, u64); 1],
+        pages: [(String, u64, u64); 1],
     }
 
     let mut writer = Writer::new(Vec::new()).unwrap();
@@ -394,12 +389,11 @@ fn emitted_metadata_uses_the_current_wire_schema() {
     let directory_raw = decode_metadata_wrapper(&bytes, directory_start);
     let page_raw = decode_metadata_wrapper(&bytes, metadata_start);
     let directory: Directory = ciborium::from_reader(directory_raw.as_slice()).unwrap();
-    assert_eq!(directory.version, 1);
+    assert!(bytes.ends_with(b"Z*01"));
     assert_eq!(
         directory.pages,
         [(
             "file".into(),
-            0,
             (directory_start - metadata_start) as u64,
             page_raw.len() as u64,
         )]
@@ -1094,7 +1088,7 @@ impl Write for BorrowedBuffer<'_> {
 }
 
 #[test]
-fn directory_limit_uses_final_frame_coordinates_before_output() -> zstar::Result<()> {
+fn directory_limit_uses_final_page_lengths_before_output() -> zstar::Result<()> {
     let output = RefCell::new(Vec::new());
     let mut writer = Writer::with_options(
         BorrowedBuffer(&output),
@@ -1108,7 +1102,9 @@ fn directory_limit_uses_final_frame_coordinates_before_output() -> zstar::Result
             ..WriterOptions::default()
         },
     )?;
-    for i in 0..11 {
+    // Sixteen descriptors grow from 7 to 8 bytes each once the encoded
+    // lengths are known. The 8-byte directory header puts us over 128.
+    for i in 0..16 {
         writer.add_bytes(format!("e{i:02}"), b"")?;
     }
     let before = output.borrow().len();

@@ -36,11 +36,11 @@ impl Budget {
     }
 
     pub(super) const fn directory() -> Self {
-        Self { items: 5, depth: 1 } // map, "pages", array, "version", 1
+        Self { items: 3, depth: 1 } // map, "pages", array
     }
 
     pub(super) fn descriptor(&mut self, page: Option<&PageExtensions>) {
-        self.add(5, 3);
+        self.add(4, 3);
         if let Some(page) = page
             && !page.attributes.is_empty()
         {

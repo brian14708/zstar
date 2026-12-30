@@ -82,51 +82,43 @@ func (d *decoder) optional(depth uint32, required uint64) bool {
 func (r *Reader) directory(raw []byte, f footer) error {
 	limits := r.opts.Limits
 	d := newDecoder(raw, limits)
-	var hasVersion bool
 	r.fields = d.fields(0, func(k string) bool {
-		switch k {
-		case "version":
-			if d.number(1) != 1 {
-				d.fail(ErrUnsupportedVersion, "manifest version")
-			}
-			hasVersion = true
-		case "pages":
-			n := d.list(1, limits.MaxPages)
-			if n > len(d.buf)/5 {
-				d.fail(ErrMalformedMetadata, "truncated descriptors")
-				return true
-			}
-			r.pages = make([]descriptor, n)
-			end, total := uint64(0), f.directorySize
-			for i := range n {
-				attr := d.optional(2, 4)
-				p := descriptor{last: d.text(3), offset: d.number(3), encoded: d.number(3), decoded: d.number(3)}
-				if attr {
-					p.attrs = d.fields(3, nil)
-				}
-				if !validName(p.last) || i > 0 && p.last <= r.pages[i-1].last {
-					d.fail(ErrMalformedMetadata, "invalid page separator")
-				}
-				if p.offset != end || p.encoded <= 8 || p.encoded > math.MaxUint32+8 ||
-					p.encoded > f.directory-f.start-end || p.decoded == 0 || p.decoded > f.decoded-total {
-					d.fail(ErrMalformedMetadata, "invalid page range")
-				}
-				if d.err != nil {
-					break
-				}
-				end += p.encoded
-				total += p.decoded
-				r.pages[i] = p
-			}
-			if end != f.directory-f.start || total != f.decoded {
-				d.fail(ErrMalformedMetadata, "metadata totals disagree")
-			}
-		default:
+		if k != "pages" {
 			return false
+		}
+		n := d.list(1, limits.MaxPages)
+		if n > len(d.buf)/5 {
+			d.fail(ErrMalformedMetadata, "truncated descriptors")
+			return true
+		}
+		r.pages = make([]descriptor, n)
+		end, total := uint64(0), f.directorySize
+		for i := range n {
+			attr := d.optional(2, 3)
+			p := descriptor{last: d.text(3), offset: end, encoded: d.number(3), decoded: d.number(3)}
+			if attr {
+				p.attrs = d.fields(3, nil)
+			}
+			if !validName(p.last) || i > 0 && p.last <= r.pages[i-1].last {
+				d.fail(ErrMalformedMetadata, "invalid page separator")
+			}
+			if p.encoded <= 8 || p.encoded > math.MaxUint32+8 ||
+				p.encoded > f.directory-f.start-end || p.decoded == 0 || p.decoded > f.decoded-total {
+				d.fail(ErrMalformedMetadata, "invalid page range")
+			}
+			if d.err != nil {
+				break
+			}
+			end += p.encoded
+			total += p.decoded
+			r.pages[i] = p
+		}
+		if end != f.directory-f.start || total != f.decoded {
+			d.fail(ErrMalformedMetadata, "metadata totals disagree")
 		}
 		return true
 	})
-	if !hasVersion || r.pages == nil {
+	if r.pages == nil {
 		d.fail(ErrMalformedMetadata, "incomplete directory")
 	}
 	return d.done()

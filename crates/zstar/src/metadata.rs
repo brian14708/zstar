@@ -7,7 +7,7 @@ pub(crate) use extensions::{CopyExtensions, PageExtensions};
 use std::{collections::BTreeSet, ops::Range, sync::Arc};
 
 use crate::{
-    Error, ErrorKind, Limits, Result, cbor,
+    ErrorKind, Limits, Result, cbor,
     error::{add, invalid, malformed},
     footer::Footer,
     frame,
@@ -284,19 +284,6 @@ pub(crate) fn selected_path(path: &str, name: Option<&str>) -> bool {
     })
 }
 
-fn page_ref(page: PageRef, end: &mut u64, decoded: &mut u64) -> Result<PageRef> {
-    if page.offset != *end
-        || page.encoded <= 8
-        || page.encoded > u64::from(u32::MAX) + 8
-        || page.decoded == 0
-    {
-        return Err(malformed("invalid or noncontiguous page range"));
-    }
-    *end = add(*end, page.encoded)?;
-    *decoded = add(*decoded, page.decoded)?;
-    Ok(page)
-}
-
 fn decode_page_descriptors(
     descriptors: Vec<wire::Descriptor<'_>>,
     end: &mut u64,
@@ -313,15 +300,16 @@ fn decode_page_descriptors(
         {
             return Err(malformed("page separators are not strictly sorted"));
         }
-        let page = page_ref(
-            PageRef {
-                offset: descriptor.offset,
-                encoded: descriptor.encoded,
-                decoded: descriptor.decoded,
-            },
-            end,
-            decoded,
-        )?;
+        let page = PageRef {
+            offset: *end,
+            encoded: descriptor.encoded,
+            decoded: descriptor.decoded,
+        };
+        if page.encoded <= 8 || page.encoded > u64::from(u32::MAX) + 8 || page.decoded == 0 {
+            return Err(malformed("invalid page length"));
+        }
+        *end = add(*end, page.encoded)?;
+        *decoded = add(*decoded, page.decoded)?;
         pages.push(EntryPageRef {
             last_path: last_path.to_owned(),
             page,
@@ -336,12 +324,6 @@ impl Directory {
         let raw = frame::wrapper(bytes, footer.decoded_directory, limits)?;
         let (directory, fields) =
             cbor::decode(&raw, limits, |decoder| wire::directory(decoder, limits))?;
-        if directory.version != 1 {
-            return Err(Error::new(
-                ErrorKind::UnsupportedVersion,
-                "unsupported manifest version",
-            ));
-        }
         let mut end = 0;
         let mut decoded = footer.decoded_directory;
         let pages = decode_page_descriptors(directory.pages, &mut end, &mut decoded)?;

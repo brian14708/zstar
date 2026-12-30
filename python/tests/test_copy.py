@@ -44,7 +44,7 @@ def pack(head, page, directory):
 
     entries, decoded = (b"", 0) if page is None else wrap(page)
     if page is not None:
-        directory["pages"][0][2:4] = [len(entries), decoded]
+        directory["pages"][0][1:3] = [len(entries), decoded]
     tail, size = wrap(directory)
     footer = struct.pack(
         "<II4Q4s",

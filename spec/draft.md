@@ -69,10 +69,11 @@ or footer. [RFC 8878 §3.1.2][zstd-skippable]
 
 ### 3.3. Manifest
 
-The [CDDL schema](#appendix-a-manifest-schema) defines the manifest. Use
-definite lengths and UTF-8 text keys. Readers MUST accept all permitted key
-orders and integer and length widths. Reject duplicate keys by decoded bytes,
-tags, floats, trailing bytes, and simple values other than booleans. Negative
+The [CDDL schema](#appendix-a-manifest-schema) defines the manifest. The
+terminal signature in the footer is the format-version marker. Use definite
+lengths and UTF-8 text keys. Readers MUST accept all permitted key orders and
+integer and length widths. Reject duplicate keys by decoded bytes, tags,
+floats, trailing bytes, and simple values other than booleans. Negative
 integers MUST fit int64. [RFC 8949 §3][cbor-encoding]
 
 Readers MAY ignore `x-` extensions after validating their values under the
@@ -83,7 +84,9 @@ same CBOR rules.
 - Page separators (`last_path`) MUST be valid paths in strictly increasing
   UTF-8 byte order.
 - Page ranges are relative to `T` and MUST cover `[T, Q)` contiguously.
-  With no entries, `pages` is empty and `T = Q`.
+  The offset of the first page is zero. Each following page's offset is the
+  sum of the preceding pages' encoded lengths. With no entries, `pages` is
+  empty and `T = Q`.
 - Encoded lengths include the wrapper. The decoded page and directory
   lengths MUST sum to the footer's total.
 
@@ -335,13 +338,11 @@ The CDDL specifies the value shapes. The manifest rules in Section 3.3 also appl
 
 ```cddl
 manifest-directory = {
-  "version": 1,
   "pages": [* page-descriptor],
   * extension-key => extension-value
 }
 page-descriptor = [
   last-path: archive-path,
-  offset: uint,
   encoded-length: 9..4294967303,
   decoded-length: positive-uint,
   ? attributes: extension-attributes

@@ -62,13 +62,12 @@ func (b *manifestEncoder) fields(depth uint32, f fields) {
 }
 
 func (b *manifestEncoder) descriptor(p *descriptor) {
-	n := uint64(4)
+	n := uint64(3)
 	if len(p.attrs) != 0 {
 		n++
 	}
 	b.head(2, array, n)
 	b.text(3, p.last)
-	b.head(3, unsigned, p.offset)
 	b.head(3, unsigned, p.encoded)
 	b.head(3, unsigned, p.decoded)
 	if len(p.attrs) != 0 {
@@ -78,10 +77,8 @@ func (b *manifestEncoder) descriptor(p *descriptor) {
 }
 
 func (b *manifestEncoder) directory(n int, f fields) {
-	b.head(0, object, 2+uint64(len(f)))
+	b.head(0, object, 1+uint64(len(f)))
 	b.fields(1, f)
-	b.text(1, "version")
-	b.head(1, unsigned, 1)
 	b.text(1, "pages")
 	b.head(1, array, uint64(n))
 }
@@ -164,8 +161,8 @@ func samePage(a, b *pageFields) bool {
 	return a == b || a != nil && b != nil && maps.Equal(a.attrs, b.attrs) && maps.Equal(a.fields, b.fields)
 }
 
-// A page plan is also the output directory. The compressed sizes and
-// relative offsets become known as the writer emits each wrapper.
+// A page plan is also the output directory. The writer records each
+// compressed size as it emits the wrapper.
 type pagePlan struct {
 	descriptor
 	end int
@@ -222,10 +219,10 @@ func (w *Writer) planPages() ([]pagePlan, error) {
 	if !dir.fits(w.opts.Limits) {
 		return nil, problem(ErrLimit, "directory exceeds metadata budget")
 	}
-	// Offset and encoded size can each grow from one to nine CBOR bytes.
+	// Each encoded size can grow from one to nine CBOR bytes.
 	// Only compress twice when the bounds are inconclusive. Use separate
 	// buffers so a failed Close leaves the pending payload batch intact.
-	if trial || !w.wrapperFits(dir.size+16*uint64(len(pages))) {
+	if trial || !w.wrapperFits(dir.size+8*uint64(len(pages))) {
 		probe := Writer{
 			writerBuffers: &writerBuffers{codec: w.codec},
 			dst:           io.Discard, opts: w.opts, entries: w.entries, fields: w.fields,
@@ -264,11 +261,11 @@ func (w *Writer) writeManifest(pages []pagePlan) error {
 			return ErrLimit
 		}
 		f.decoded += p.decoded
-		p.offset = w.pos - f.start
+		pageStart := w.pos
 		if err := w.wrapper(raw); err != nil {
 			return err
 		}
-		p.encoded = w.pos - f.start - p.offset
+		p.encoded = w.pos - pageStart
 		start = p.end
 	}
 	f.directory = w.pos

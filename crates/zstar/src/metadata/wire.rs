@@ -11,13 +11,11 @@ use crate::{
 };
 
 pub(super) struct Directory<'a> {
-    pub version: u64,
     pub pages: Vec<Descriptor<'a>>,
 }
 
 pub(super) struct Descriptor<'a> {
     pub last_path: &'a str,
-    pub offset: u64,
     pub encoded: u64,
     pub decoded: u64,
     pub attributes: ExtensionFields,
@@ -132,19 +130,16 @@ pub(super) fn directory<'a>(
     decoder: &mut Decoder<'a>,
     limits: &Limits,
 ) -> Result<(Directory<'a>, ExtensionFields)> {
-    let mut version = None;
     let mut pages = None;
     let mut fields = Vec::new();
     for _ in 0..map_len(decoder)? {
         match decoder.str().map_err(invalid_encoding)? {
-            "version" => version = Some(decoder.u64().map_err(invalid_encoding)?),
             "pages" => pages = Some(array(decoder, limits.max_pages, descriptor)?),
             key => extension(decoder, &mut fields, key)?,
         }
     }
     Ok((
         Directory {
-            version: version.ok_or_else(|| malformed("missing manifest version"))?,
             pages: pages.ok_or_else(|| malformed("missing page descriptors"))?,
         },
         ExtensionFields::new(fields),
@@ -152,10 +147,9 @@ pub(super) fn directory<'a>(
 }
 
 fn descriptor<'a>(decoder: &mut Decoder<'a>) -> Result<Descriptor<'a>> {
-    let attributes = tuple(decoder, 4)?;
+    let attributes = tuple(decoder, 3)?;
     Ok(Descriptor {
         last_path: decoder.str().map_err(invalid_encoding)?,
-        offset: decoder.u64().map_err(invalid_encoding)?,
         encoded: decoder.u64().map_err(invalid_encoding)?,
         decoded: decoder.u64().map_err(invalid_encoding)?,
         attributes: if attributes {

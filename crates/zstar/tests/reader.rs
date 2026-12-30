@@ -344,14 +344,12 @@ fn single_file_archive(payload: &[u8], options: WriterOptions) -> Bytes {
 fn replace_entry_page(archive: &[u8], page: &[u8], last_path: &str) -> Bytes {
     #[derive(serde::Serialize)]
     struct Directory<'a> {
-        version: u8,
-        pages: [(&'a str, u64, u64, u64); 1],
+        pages: [(&'a str, u64, u64); 1],
     }
 
     wire::replace_metadata(archive, Some(page), |encoded| {
         let directory = Directory {
-            version: 1,
-            pages: [(last_path, 0, encoded, page.len() as u64)],
+            pages: [(last_path, encoded, page.len() as u64)],
         };
         wire::encode(&directory)
     })
@@ -1108,7 +1106,7 @@ fn exact_lookup_and_links_preserve_metadata() {
 fn blocking_required_reads_respect_source_limit_before_io() -> Result<()> {
     let footer_size = FOOTER_SIZE as u64;
     for (maximum, expected_reads) in [(footer_size - 1, 0), (footer_size, 1)] {
-        let source = recording(INLINE.clone()).with_max_range_bytes(maximum);
+        let source = recording(PAGED.clone()).with_max_range_bytes(maximum);
         let error = Archive::new(&source).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::ResourceLimit);
         let reads = source.take_reads();
@@ -1116,7 +1114,7 @@ fn blocking_required_reads_respect_source_limit_before_io() -> Result<()> {
         assert!(reads.iter().all(|range| range.end - range.start <= maximum));
     }
 
-    let maximum = (INLINE.len() - FOOTER_SIZE - directory_start(&INLINE)) as u64;
+    let maximum = footer_size.max((INLINE.len() - FOOTER_SIZE - directory_start(&INLINE)) as u64);
     let source = recording(INLINE.clone()).with_max_range_bytes(maximum);
     let archive = Archive::new(&source)?;
     let reads = source.take_reads();

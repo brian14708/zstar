@@ -12,7 +12,7 @@ pub enum ErrorKind {
     MalformedMetadata,
     /// A data source is not a valid independent Zstandard frame.
     MalformedFrame,
-    /// The footer or manifest declares an unsupported format version.
+    /// The footer declares an unsupported format version.
     UnsupportedVersion,
     /// A required archive feature is unsupported.
     UnsupportedFeature,

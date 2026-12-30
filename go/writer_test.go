@@ -347,10 +347,11 @@ func TestWriterBudgets(t *testing.T) {
 	wantErr(t, w.Close(), ErrLimit)
 	equal(t, b.Len(), 0)
 
-	// Real page coordinates widen the directory's CBOR integers.
+	// With 16 pages the directory grows from 120 to 136 bytes when each
+	// encoded page length needs two CBOR bytes.
 	w, err = NewWriter(&b, WriterOptions{FrameSize: 128, PageSize: 1, Limits: Limits{MaxFrameBytes: 128}})
 	must(t, err)
-	for i := range 11 {
+	for i := range 16 {
 		must(t, w.WriteFile(fmt.Sprintf("e%02d", i), nil, 0o644))
 	}
 	before := b.Len()
@@ -360,13 +361,13 @@ func TestWriterBudgets(t *testing.T) {
 
 	// Trial compression must not overwrite the final packed payload.
 	data := archive(t, WriterOptions{FrameSize: 1024, PageSize: 1, Limits: Limits{MaxFrameBytes: 1024}}, func(w *Writer) {
-		for i := range 50 {
+		for i := range 72 {
 			must(t, w.WriteFile(fmt.Sprintf("e%02d", i), []byte("packed"), 0o644))
 		}
 	})
 	r := reader(t, data)
 	must(t, r.Verify())
-	equal(t, contents(t, r, "e49"), "packed")
+	equal(t, contents(t, r, "e71"), "packed")
 }
 
 func TestOptionValidationBeforeIO(t *testing.T) {

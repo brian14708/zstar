@@ -31,12 +31,10 @@ func wrapped(t testing.TB, raw []byte) []byte {
 func wireArchive(t testing.TB, data []byte, last string, page []byte) []byte {
 	t.Helper()
 	p := wrapped(t, page)
-	d := encoded("\xa2\x65pages\x81\x84")
+	d := encoded("\xa1\x65pages\x81\x83")
 	d.text(last)
-	d.head(unsigned, 0)
 	d.head(unsigned, uint64(len(p)))
 	d.head(unsigned, uint64(len(page)))
-	d = append(d, "\x67version\x01"...)
 	q := wrapped(t, d)
 	le := binary.LittleEndian
 	b := slices.Concat(data, p, q)
@@ -86,20 +84,20 @@ func TestWireFooter(t *testing.T) {
 }
 
 func TestDirectoryValidation(t *testing.T) {
-	const desc = "\x84\x61a\x00\x09\x01"
-	const start = "\xa2\x67version\x01\x65pages"
+	const desc = "\x83\x61a\x09\x01"
+	const start = "\xa1\x65pages"
 	for _, tc := range []struct {
 		raw  string
 		want error
 	}{
 		{start + "\x81" + desc, nil},
-		{"\xa2\x65pages\x81" + desc + "\x67version\x02", ErrUnsupportedVersion},
+		{"\xa2\x65pages\x81" + desc + "\x67version\x02", ErrMalformedMetadata},
 		{start + "\x80", ErrMalformedMetadata},
-		{start + "\x81\x84\x61.\x00\x09\x01", ErrMalformedMetadata},
-		{start + "\x81\x84\x61a\x01\x09\x01", ErrMalformedMetadata},
-		{start + "\x81\x84\x61a\x00\x08\x01", ErrMalformedMetadata},
-		{start + "\x81\x84\x61a\x00\x09\x02", ErrMalformedMetadata},
-		{start + "\x81\x85\x61a\x00\x09\x01\xa0", ErrMalformedMetadata},
+		{start + "\x81\x83\x61.\x09\x01", ErrMalformedMetadata},
+		{start + "\x81\x83\x61a\x0a\x01", ErrMalformedMetadata},
+		{start + "\x81\x83\x61a\x08\x01", ErrMalformedMetadata},
+		{start + "\x81\x83\x61a\x09\x02", ErrMalformedMetadata},
+		{start + "\x81\x84\x61a\x09\x01\xa0", ErrMalformedMetadata},
 		{start + "\x81" + desc + "\x00", ErrMalformedMetadata},
 		{"\xa2\x65pages\x80\x78\x05pages\x80", ErrMalformedMetadata},
 	} {
@@ -346,7 +344,7 @@ func FuzzArchive(f *testing.F) {
 
 func FuzzMetadata(f *testing.F) {
 	f.Add([]byte(simplePage))
-	f.Add([]byte("\xa2\x65pages\x80\x67version\x01"))
+	f.Add([]byte("\xa1\x65pages\x80"))
 	f.Add([]byte("\xa1\x62x-\x81\x41\x01"))
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		l := Limits{MaxPages: 64, MaxEntries: 64, MaxExtents: 64, MaxItems: 4096}
