@@ -20,9 +20,9 @@ abi3 = ["pyo3/abi3-py311"]
 [dependencies]
 bytes = { workspace = true }
 futures-util = { workspace = true, features = ["std", "io"] }
-pyo3 = { workspace = true, features = ["bytes", "extension-module"] }
+pyo3 = { workspace = true, features = ["bytes"] }
 pyo3-async-runtimes = { workspace = true, features = ["tokio-runtime"] }
-zstar = { path = "../crates/zstar", features = ["async", "bindings"] }
+zstar = { workspace = true, features = ["async", "bindings"] }
 
 [lints]
 workspace = true

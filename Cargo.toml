@@ -19,9 +19,11 @@ futures-util = { version = "0.3", default-features = false }
 minicbor = { version = "2.3", features = ["std"] }
 pyo3 = "0.30"
 pyo3-async-runtimes = "0.30"
+rustix = "1.1.7"
 serde = "1"
 tar = { version = "0.4.46", default-features = false }
 tempfile = "3"
+zstar = { path = "crates/zstar" }
 zstd-safe = { version = "8.2", default-features = false }
 
 [workspace.lints.rust]

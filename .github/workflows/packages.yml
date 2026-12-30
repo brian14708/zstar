@@ -24,7 +24,7 @@ jobs:
       commit: ${{ steps.source.outputs.commit }}
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         id: source
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
@@ -51,18 +51,29 @@ jobs:
                   raise SystemExit(f"Expected release tag v{version}, got {tag!r}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"version={version}", file=output)
-      - uses: cachix/install-nix-action@v32
-      - uses: Swatinem/rust-cache@v2
+      - uses: cachix/install-nix-action@v32.1.1
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: ${{ hashFiles('flake.lock') }}
       - name: Package and verify Rust crates
         run: nix develop --command cargo package --locked -p zstar -p zstar-cli
+      # A manually selected tag can predate the release group in uv.lock.
+      - uses: actions/checkout@v7.0.1
+        if: inputs.tag
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
       - name: Build Python source distribution
-        run: nix develop --command uv build --sdist --package zstar-py --out-dir dist/python
-      - uses: actions/upload-artifact@v7
+        env:
+          TOOLS: ${{ inputs.tag && './release-tools' || '.' }}
+        run: nix develop "$TOOLS#python" --command just --justfile "$TOOLS/justfile" package-sdist "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: rust-packages
           path: target/package/*.crate
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: python-sdist
           path: dist/python/*.tar.gz
@@ -82,15 +93,17 @@ jobs:
       UV_PYTHON_DOWNLOADS: automatic
       UV_PYTHON_PREFERENCE: only-managed
     steps:
-      - uses: actions/checkout@v7
+      # Use this workflow's locked tools even when rebuilding an older tag.
+      # The package, Rust workspace and tests all come from the tagged sdist.
+      - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ needs.build.outputs.commit }}
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: dtolnay/rust-toolchain@v1
         with:
-          version: "0.13.5"
-      - uses: actions/download-artifact@v8
+          toolchain: stable
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: python-sdist
           path: dist
@@ -99,26 +112,27 @@ jobs:
           uv python install --no-bin 3.11 3.14t 3.15t
           mkdir source
           tar -xzf dist/*.tar.gz -C source --strip-components=1
-          cd source
-          builder="maturin==1.17.3"
-          args=(build --release --locked --out ../wheels)
+          builder=(uv run --locked --only-group release --python 3.11 maturin build)
+          args=(--manifest-path source/python/Cargo.toml --release --locked --out wheels)
           if [[ "$RUNNER_OS" == Linux ]]; then
-            builder="maturin[zig]==1.17.3"
             args+=(--zig --compatibility manylinux_2_28)
           else
             args+=(--compatibility pypi)
           fi
-          uvx --from "$builder" maturin "${args[@]}" -i "$(uv python find 3.11)"
-          uvx --from "$builder" maturin "${args[@]}" --no-default-features \
+          "${builder[@]}" "${args[@]}" -i "$(uv python find 3.11)"
+          "${builder[@]}" "${args[@]}" --no-default-features \
             -i "$(uv python find 3.14t)" "$(uv python find 3.15t)"
       - name: Test each installed wheel
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           for py in 3.11 3.14t 3.15t; do
-            uv sync --locked --only-group backends --only-group test --only-group s3-test --python "$py"
-            uv pip install --no-index --find-links wheels zstar-py
-            uv run --no-sync python -I -m pytest -q python/tests
+            uv sync --locked --only-group wheel-test --python "$py"
+            uv pip install --no-index --find-links wheels "zstar-py==$VERSION"
+            uv pip check
+            uv run --no-sync python -I -m pytest -q source/python/tests
           done
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: python-wheels-${{ matrix.os }}
           path: wheels/*.whl
@@ -132,16 +146,16 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.build.outputs.commit }}
           persist-credentials: false
-      - uses: cachix/install-nix-action@v32
-      - uses: actions/download-artifact@v8
+      - uses: cachix/install-nix-action@v32.1.1
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: rust-packages
           path: dist
-      - uses: rust-lang/crates-io-auth-action@v1
+      - uses: rust-lang/crates-io-auth-action@v1.0.6
         id: auth
       - name: Publish missing crates in dependency order
         env:
@@ -168,11 +182,11 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: python-*
           path: dist
           merge-multiple: true
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           skip-existing: true

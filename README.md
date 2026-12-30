@@ -19,17 +19,29 @@ for examples of referencing existing objects and reading them in all three SDKs.
 
 ## Development
 
-Run these commands from the repository root in `nix develop`.
+Run `nix develop` from the repository root to load the pinned development tools.
+Use `just --list` to see all commands, including per-SDK checks.
 
 ```sh
 just                # Run lint and check
-just lint           # Check formatting, lint and types
+just fmt            # Format Rust, Go, Python, Nix and the justfile
+just lint           # Check formatting, workflows, lints and types
 just check          # Test the workspace and the installed wheel
+just lint-rust      # Check Rust formatting, Clippy and rustdoc
+just test-go        # Run Go tests with the race detector
+just test-wheel     # Test the installed Python SDK
 just bench          # Benchmark all SDKs
 just bench --quick  # Run a shorter benchmark suite
-just docs           # Build the documentation site
+just docs           # Type-check and build the documentation site
 just package        # Build Rust and Python distributions
 ```
 
-See the [documentation guide](docs/README.md) for local previews. Packages go to
-`target/package/` for Rust and `dist/python/` for Python.
+The full shell includes GNU tar and Zstandard for the quickstart. For a
+smaller environment, use `nix develop .#python` for the
+[Python SDK](python/README.md#development) or `nix develop .#docs` for the
+[documentation site](docs/README.md).
+
+Run `just package` from a clean checkout. Cargo verifies both crates in
+`target/package/`. The Python build replaces the contents of `dist/python/`
+and builds every wheel from the same source archive using the version of
+Maturin locked in `uv.lock`.

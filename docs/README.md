@@ -18,14 +18,19 @@ stylesheet after a theme change.
 
 ## Build and preview
 
-Run these commands from the repository root in `nix develop`.
+Run these commands from the repository root. The docs shell includes Node.js,
+pnpm and just. The full `nix develop` shell also works.
 
 ```sh
+nix develop .#docs
 just docs
 pnpm --filter zstar-docs run preview
 ```
 
-`just docs` installs the locked dependencies and builds the site in `docs/dist/`.
+`just docs` installs the locked dependencies, checks peer dependencies, runs
+`astro check` and builds the site in `docs/dist/`. Run
+`pnpm --filter zstar-docs run check` to sync the content and check types
+without building the site.
 Open <http://localhost:4321/zstar/> to preview it. For live editing, run
 `pnpm --filter zstar-docs run dev` in place of the preview command.
 

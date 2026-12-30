@@ -27,7 +27,7 @@ tar = { workspace = true }
 zstd-safe = { workspace = true, features = ["std"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rustix = "1.1.7"
+rustix = { workspace = true }
 
 [dev-dependencies]
 ciborium = { workspace = true }

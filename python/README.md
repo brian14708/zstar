@@ -587,7 +587,18 @@ or `zstar.ErrorKind.RESOURCE_LIMIT`. Callback errors retain their cause.
 
 ## Development
 
-Run `just test-wheel` from the repository root in `nix develop`. S3 tests use
-a local Moto server. For a free-threaded interpreter, run
-`just python=3.15t test-wheel`. Build the distributions in `dist/python/`
-with `just package` or `just package 3.14t 3.15t`.
+From the repository root, enter `nix develop .#python` or the full
+`nix develop` shell. Run `just lint-python` for lint and type checks and
+`just test-wheel` to test the installed wheel. S3 tests use a local Moto server.
+
+The default interpreter comes from the shell. To test free-threaded Python,
+install any missing interpreters explicitly and select one by version.
+
+```sh
+uv python install --no-bin 3.14t 3.15t
+just python=3.15t test-wheel
+```
+
+From a clean checkout, run `just package` to build the source distribution and
+standard wheel in `dist/python/`. Use `just package 3.14t 3.15t` to include both
+free-threaded wheels.

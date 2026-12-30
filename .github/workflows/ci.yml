@@ -13,9 +13,12 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.1
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: ${{ hashFiles('flake.lock') }}
+      - run: nix flake check --all-systems --no-build --no-update-lock-file
       - run: nix develop --command just lint
   check:
     strategy:
@@ -24,10 +27,15 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.1
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: ${{ hashFiles('flake.lock') }}
       - run: nix develop --command just check
+      - name: Verify crates and build a wheel from the source distribution
+        if: runner.os == 'Linux'
+        run: nix develop .#python --command just package
   python:
     name: CPython ${{ matrix.python }}
     runs-on: ubuntu-latest
@@ -39,19 +47,32 @@ jobs:
       UV_PYTHON_DOWNLOADS: automatic
       UV_PYTHON_PREFERENCE: only-managed
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.1
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: ${{ hashFiles('flake.lock') }}-${{ matrix.python }}
       - name: Test installed wheel
-        run: nix develop --command just python=${{ matrix.python }} test-wheel
+        run: nix develop .#python --command just python=${{ matrix.python }} test-wheel
   rust-minimum:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v7.0.1
+      - name: Read the workspace minimum Rust version
+        id: msrv
+        shell: python
+        run: |
+          import os
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["rust-version"]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={version}", file=output)
+      - uses: dtolnay/rust-toolchain@v1
         with:
-          toolchain: 1.95.0
-      - uses: Swatinem/rust-cache@v2
+          toolchain: ${{ steps.msrv.outputs.version }}
+      - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo check --locked --workspace --all-targets --all-features
   windows:
     runs-on: windows-latest
@@ -59,26 +80,31 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v7.0.1
+      - uses: dtolnay/rust-toolchain@v1
         with:
-          components: rustfmt, clippy
-      - uses: actions/setup-go@v7
+          toolchain: stable
+          components: clippy
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
       - name: Test and lint Rust
         run: |
           cargo test --locked --workspace --all-features
           cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - run: go test ./...
+      - run: go test -mod=readonly ./...
       - name: Build and test installed Python wheel
+        env:
+          UV_PYTHON_DOWNLOADS: automatic
+          UV_PYTHON_PREFERENCE: only-managed
         run: |
-          python -m pip install uv==0.13.1
-          uv sync --locked --package zstar-py --group backends --group dev --group test --group s3-test --no-editable --python "$(python -c 'import sys; print(sys.executable)')"
-          env -u PYTHONPATH uv run --no-sync python -I -m pyrefly check --min-severity=warn --config python/pyproject.toml --search-path python/src python/src/zstar
-          env -u PYTHONPATH uv run --no-sync python -I -m pytest -q python/tests
+          unset PYTHONPATH
+          uv sync --locked --package zstar-py --group dev --group wheel-test --no-editable --python 3.15
+          uv run --no-sync python -I -m pyrefly check --min-severity=warn --config python/pyproject.toml --search-path python/src python/src/zstar
+          uv run --no-sync python -I -m pytest -q python/tests
   ci:
     if: always()
     needs: [lint, check, python, rust-minimum, windows]

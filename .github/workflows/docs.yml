@@ -13,11 +13,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
-      - uses: Swatinem/rust-cache@v2
-      - run: nix develop --command just docs
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.1
+      - run: nix develop .#docs --command just docs
+      - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: docs/dist
   deploy:
@@ -32,4 +31,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v5.0.1

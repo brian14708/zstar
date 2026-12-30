@@ -2,15 +2,23 @@
   "name": "zstar-docs",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
   "scripts": {
     "dev": "node scripts/sync-content.mjs && astro dev --force",
-    "build": "node scripts/sync-content.mjs && astro build --force",
+    "check": "node scripts/sync-content.mjs && astro check",
+    "build": "pnpm run check && astro build --force",
     "preview": "astro preview"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",
     "@fontsource-variable/geist": "^6.0.1",
     "@fontsource-variable/geist-mono": "^6.0.1",
-    "astro": "^7.5.3"
+    "astro": "^7.5.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
   }
 }

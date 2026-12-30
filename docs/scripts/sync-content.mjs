@@ -1,9 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { sdks } from '../src/sdks.mjs';
 
-const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const docsRoot = path.resolve(import.meta.dirname, '..');
 const repositoryRoot = path.resolve(docsRoot, '..');
 const repositoryPrefix = 'https://github.com/brian14708/zstar/blob/main/';
 const contentRoot = path.join(docsRoot, 'src/content/docs');
