@@ -1,9 +1,9 @@
 [dependency-groups]
 dev = ["pyrefly>=1.4,<2"]
 release = ["maturin>=1.17.3,<2", "maturin[zig]; sys_platform == 'linux'"]
-backends = ["fsspec[http]>=2025.10.0", "s3fs>=2025.10.0"]
+backends = ["fsspec[http]>=2026.9.0", "s3fs>=2025.10.0"]
 test = ["pytest>=8", "cbor2>=5.6", "backports.zstd>=1; python_version < '3.14'"]
-s3-test = ["moto[s3]>=5.1,<6", "flask>=3", "flask-cors>=5"]
+s3-test = ["moto[s3]>=5.2.7,<6", "flask>=3", "flask-cors>=5"]
 wheel-test = [
     { include-group = "backends" },
     { include-group = "test" },
